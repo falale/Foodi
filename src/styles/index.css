@@ -1,0 +1,523 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Thème Foodi (par défaut : cohérence de marque Mousse & Argile sur structure claire Dribbble) */
+  --app-bg: #F4F2EB;
+  --app-surface: #FFFFFF;
+  --app-surface-soft: #F7F5EE;
+  --app-border: rgba(46, 64, 54, 0.11);
+  --app-border-strong: rgba(46, 64, 54, 0.2);
+
+  --text-primary: #18181B;
+  --text-secondary: #5B645E;
+  --text-muted: #8B938D;
+
+  --brand-primary: #2E4036;
+  --brand-primary-hover: #1C2822;
+  --brand-primary-soft: rgba(46, 64, 54, 0.1);
+  --brand-accent: #CC5833;
+  --brand-accent-hover: #B54926;
+  --brand-accent-soft: rgba(204, 88, 51, 0.12);
+  --brand-hero-from: #FAF5EC;
+  --brand-hero-to: #EFE4D4;
+  --brand-promo-bg: #F5EDE2;
+}
+
+/* Thème alternatif : Palette Dribbble "Mango" (Vert frais & Crème) */
+body[data-theme='dribbble'] {
+  --app-bg: #F8F8F5;
+  --app-surface: #FFFFFF;
+  --app-surface-soft: #FAF9F6;
+  --app-border: #ECEBE5;
+  --app-border-strong: #DFDDD5;
+
+  --text-primary: #18181B;
+  --text-secondary: #6B7280;
+  --text-muted: #9CA3AF;
+
+  --brand-primary: #3F8E1E;
+  --brand-primary-hover: #337617;
+  --brand-primary-soft: #F1F7E2;
+  --brand-accent: #F59E0B;
+  --brand-accent-hover: #D97706;
+  --brand-accent-soft: #FFF5E4;
+  --brand-hero-from: #FDF6EA;
+  --brand-hero-to: #F5E6CC;
+  --brand-promo-bg: #FFF5E8;
+}
+
+html,
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--app-bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+}
+
+.foodi-card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  box-shadow: 0 4px 20px -4px rgba(24, 24, 27, 0.05);
+}
+
+.foodi-soft {
+  background: var(--app-surface-soft);
+}
+
+.btn-brand {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  transition: transform 0.15s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-brand:hover {
+  background-color: var(--brand-primary-hover);
+}
+
+.btn-brand:active {
+  transform: scale(0.97);
+}
+
+.btn-accent {
+  background-color: var(--brand-accent);
+  color: #ffffff;
+  transition: transform 0.15s ease, background-color 0.2s ease;
+}
+
+.btn-accent:hover {
+  background-color: var(--brand-accent-hover);
+}
+
+.btn-accent:active {
+  transform: scale(0.97);
+}
+
+/* Badges de statut commande KDS */
+.status-pending {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+.status-preparing {
+  background: #FEF0DC;
+  color: #C26D0A;
+}
+.status-ready {
+  background: #E0F2FE;
+  color: #0369A1;
+}
+.status-onway {
+  background: #EDE9FE;
+  color: #6D28D9;
+}
+.status-delivered {
+  background: #E5F6E4;
+  color: #2F7D1E;
+}
+.status-cancelled {
+  background: #F3F4F6;
+  color: #6B7280;
+}
+
+.hero-gradient {
+  background: linear-gradient(110deg, var(--brand-hero-from) 0%, var(--brand-hero-to) 100%);
+}
+
+/* ==========================================================================
+   Hero Display Typography (Identité éditoriale Foodi : Plus Jakarta Sans + Cormorant Garamond)
+   ========================================================================== */
+.hero-eyebrow {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  line-height: 1.5;
+  font-size: clamp(0.62rem, 0.2vw + 0.55rem, 0.7rem);
+  color: #f3956a;
+}
+
+.hero-display-title {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  font-size: clamp(1.42rem, 2.2vw + 0.68rem, 1.92rem);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 1024px) {
+  .hero-display-title {
+    font-size: clamp(1.62rem, 1.25vw + 0.72rem, 2.08rem);
+    line-height: 1.18;
+  }
+}
+
+.hero-display-accent {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.14em;
+  letter-spacing: -0.01em;
+  color: #f59c72;
+}
+
+.hero-subtagline {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.6;
+  font-size: clamp(0.78rem, 0.25vw + 0.7rem, 0.88rem);
+}
+
+.hero-description-body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(0.75rem, 0.22vw + 0.68rem, 0.83rem);
+  line-height: 1.72;
+  letter-spacing: 0.015em;
+}
+
+@keyframes dishFadeIn {
+  from {
+    opacity: 0.35;
+    transform: scale(1.05);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.auth-dish-img {
+  animation: dishFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.auth-input {
+  background-color: #fbf9f5;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.auth-input:hover {
+  background-color: #ffffff;
+}
+
+.auth-input:focus {
+  background-color: #ffffff;
+  border-color: #cc5833;
+  box-shadow: 0 0 0 3px rgba(204, 88, 51, 0.14);
+}
+
+/* ==========================================================================
+   Animations des icônes vectorielles riches (AuthScreen)
+   ========================================================================== */
+@keyframes qrScanBeam {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(15px);
+    opacity: 1;
+  }
+}
+
+@keyframes badgePulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes phoneFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.4px);
+  }
+}
+
+@keyframes screenBarPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scaleX(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes signalWaveOut {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes syncRotateSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shieldSheenSweep {
+  0% {
+    transform: translateX(-24px) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  55% {
+    transform: translateX(30px) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(30px) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes checkPop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+.anim-qr-scan {
+  animation: qrScanBeam 2.4s ease-in-out infinite;
+}
+
+.anim-ping-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: badgePulseRing 2.1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.anim-phone-float {
+  animation: phoneFloat 2.8s ease-in-out infinite;
+}
+
+.anim-screen-bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: screenBarPulse 2.2s ease-in-out infinite;
+}
+
+.anim-wave-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signalWaveOut 2s ease-in-out infinite;
+}
+
+.anim-wave-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signalWaveOut 2s ease-in-out 0.45s infinite;
+}
+
+.anim-sync-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: syncRotateSlow 4.5s linear infinite;
+}
+
+.anim-shield-sheen {
+  animation: shieldSheenSweep 3.4s ease-in-out infinite;
+}
+
+.anim-check-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: checkPop 2.8s ease-in-out infinite;
+}
+
+/* Animations vives des 4 icônes du Menu de démarrage */
+@keyframes steamRise {
+  0% {
+    transform: translateY(2px);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(-2.5px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-4.5px);
+    opacity: 0.15;
+  }
+}
+
+@keyframes flameDance {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  35% {
+    transform: scale(1.1, 0.96) rotate(3deg);
+  }
+  65% {
+    transform: scale(0.95, 1.1) rotate(-3deg);
+  }
+}
+
+@keyframes emberFloat {
+  0% {
+    transform: translateY(2px) scale(0.7);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-5px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes snackBounce {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-2.2px) rotate(-4deg);
+  }
+  65% {
+    transform: translateY(0px) rotate(3deg);
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%,
+  100% {
+    transform: scale(0.88) rotate(0deg);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.16) rotate(14deg);
+    opacity: 1;
+  }
+}
+
+.anim-steam-1 {
+  animation: steamRise 1.7s ease-in-out infinite;
+}
+
+.anim-steam-2 {
+  animation: steamRise 1.7s ease-in-out 0.45s infinite;
+}
+
+.anim-steam-3 {
+  animation: steamRise 1.7s ease-in-out 0.9s infinite;
+}
+
+.anim-flame-dance {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: flameDance 1.25s ease-in-out infinite;
+}
+
+.anim-ember-1 {
+  animation: emberFloat 1.6s ease-out infinite;
+}
+
+.anim-ember-2 {
+  animation: emberFloat 1.6s ease-out 0.7s infinite;
+}
+
+.anim-snack-bounce {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: snackBounce 1.9s ease-in-out infinite;
+}
+
+.anim-sparkle-main {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkleTwinkle 1.8s ease-in-out infinite;
+}
+
+.anim-sparkle-sub {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkleTwinkle 1.8s ease-in-out 0.65s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-qr-scan,
+  .anim-ping-ring,
+  .anim-phone-float,
+  .anim-screen-bar,
+  .anim-wave-1,
+  .anim-wave-2,
+  .anim-sync-spin,
+  .anim-shield-sheen,
+  .anim-check-pop,
+  .anim-steam-1,
+  .anim-steam-2,
+  .anim-steam-3,
+  .anim-flame-dance,
+  .anim-ember-1,
+  .anim-ember-2,
+  .anim-snack-bounce,
+  .anim-sparkle-main,
+  .anim-sparkle-sub {
+    animation: none !important;
+  }
+}
+
+/* Impression propre des tickets de cuisine & affiches QR Code */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-area,
+  .printable-area * {
+    visibility: visible;
+  }
+  .printable-area {
+    position: fixed;
+    inset: 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 360px;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 12px !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

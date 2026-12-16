@@ -1,0 +1,17 @@
+{
+  "name": "Foodi — Gestion Restaurant & Caisse 0%",
+  "short_name": "Foodi App",
+  "description": "Caisse rapide POS, Cuisine KDS, Menu QR Code et commandes WhatsApp à 0 % de commission.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F2EB",
+  "theme_color": "#2E4036",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect x='2' y='2' width='44' height='44' rx='14' fill='%23CC5833'/><circle cx='24' cy='17' r='2.3' fill='%23FFF7EB'/><path d='M12.5 31.2C12.5 24.4 17.65 19.2 24 19.2C30.35 19.2 35.5 24.4 35.5 31.2H12.5Z' fill='%23FFFFFF'/><rect x='10' y='32.4' width='28' height='3.4' rx='1.7' fill='%23FFF7EB'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
