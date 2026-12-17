@@ -61,13 +61,13 @@ export const SettingsBillingView: React.FC = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* PROFIL DU RESTAURANT */}
-        <form onSubmit={handleSaveProfile} className="foodi-card rounded-[22px] p-5 space-y-4">
-          <div className="flex items-center justify-between">
+        <form onSubmit={handleSaveProfile} className="foodi-card rounded-[22px] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-extrabold">Profil &amp; Encaissements Mobile Money</h3>
             <button
               type="button"
               onClick={() => updateRestaurantSettings({ isOpen: !currentRestaurant.isOpen })}
-              className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+              className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${
                 currentRestaurant.isOpen
                   ? 'bg-emerald-100 text-emerald-800'
                   : 'bg-red-100 text-red-700'
@@ -151,13 +151,13 @@ export const SettingsBillingView: React.FC = () => {
             </p>
           </div>
 
-          <button type="submit" className="btn-brand px-5 py-2.5 rounded-full text-xs font-extrabold">
+          <button type="submit" className="w-full sm:w-auto min-h-[44px] btn-brand px-5 py-2.5 rounded-full text-xs font-extrabold">
             Enregistrer les informations
           </button>
         </form>
 
         {/* APPARENCE, MODE HORS-LIGNE & STATUT BACKEND */}
-        <div className="foodi-card rounded-[22px] p-5 space-y-5">
+        <div className="foodi-card rounded-[22px] p-4 sm:p-5 space-y-5">
           <div>
             <h3 className="text-base font-extrabold mb-1">Direction Visuelle (Double Thème)</h3>
             <p className="text-xs text-[var(--text-secondary)] mb-3">
@@ -193,19 +193,19 @@ export const SettingsBillingView: React.FC = () => {
 
           <div className="pt-4 border-t border-[var(--app-border)] space-y-2.5">
             <h4 className="text-sm font-extrabold">Résilience 2G / Mode Hors-Ligne PWA</h4>
-            <div className="flex items-center justify-between p-3 rounded-2xl foodi-soft">
-              <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl foodi-soft">
+              <div className="flex items-center gap-2 text-xs font-bold min-w-0">
                 {isOnline ? (
-                  <Wifi className="w-4 h-4 text-emerald-600" />
+                  <Wifi className="w-4 h-4 text-emerald-600 shrink-0" />
                 ) : (
-                  <WifiOff className="w-4 h-4 text-amber-600" />
+                  <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />
                 )}
                 <span>{isOnline ? 'En ligne • Synchro instantanée' : 'Hors-ligne • File locale active'}</span>
               </div>
               <button
                 type="button"
                 onClick={toggleSimulatedOffline}
-                className="px-3 py-1.5 rounded-full bg-white border border-[var(--app-border-strong)] text-[11px] font-bold"
+                className="w-full sm:w-auto min-h-[38px] px-3 py-1.5 rounded-full bg-white border border-[var(--app-border-strong)] text-[11px] font-bold shrink-0"
               >
                 {simulatedOffline ? 'Rétablir réseau' : 'Tester coupure 2G'}
               </button>

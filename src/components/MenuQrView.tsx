@@ -393,11 +393,11 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-2 pb-1 sm:pb-0">
             <button
               type="button"
               onClick={() => setSelectedFilterCat('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+              className={`shrink-0 whitespace-nowrap min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border transition ${
                 selectedFilterCat === 'all'
                   ? 'btn-brand border-transparent'
                   : 'foodi-soft border-[var(--app-border)] hover:border-[var(--brand-primary)]'
@@ -411,7 +411,7 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
               return (
                 <div
                   key={cat.id}
-                  className={`inline-flex items-center rounded-full border transition ${
+                  className={`shrink-0 inline-flex items-center rounded-full border transition ${
                     active
                       ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
                       : 'foodi-soft border-[var(--app-border)] hover:border-[var(--brand-primary)]'
@@ -554,11 +554,11 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[var(--app-border)] shrink-0">
                     <button
                       type="button"
                       onClick={() => toggleItemAvailability(dish.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-extrabold transition ${
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
                         dish.isAvailable
                           ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                           : 'bg-red-100 text-red-700 hover:bg-red-200'
@@ -566,22 +566,24 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
                     >
                       {dish.isAvailable ? '● En stock' : '✕ Rupture'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(dish)}
-                      className="p-2 rounded-xl foodi-soft hover:bg-white border border-[var(--app-border)]"
-                      aria-label="Modifier"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteMenuItem(dish.id)}
-                      className="p-2 rounded-xl foodi-soft text-red-600 hover:bg-red-50 border border-[var(--app-border)]"
-                      aria-label="Supprimer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(dish)}
+                        className="w-10 h-10 rounded-xl foodi-soft hover:bg-white border border-[var(--app-border)] flex items-center justify-center"
+                        aria-label="Modifier"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteMenuItem(dish.id)}
+                        className="w-10 h-10 rounded-xl foodi-soft text-red-600 hover:bg-red-50 border border-[var(--app-border)] flex items-center justify-center"
+                        aria-label="Supprimer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -735,13 +737,13 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
       {/* MODALE AJOUT / MODIFICATION DE PLAT */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setFormOpen(false)}
         >
           <form
             onSubmit={handleSaveDish}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
+            className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-4 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">

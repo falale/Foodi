@@ -221,11 +221,20 @@ const FoodiRouterApp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen pb-20 lg:pb-6 lg:p-4">
-      <div className="max-w-[1440px] mx-auto lg:rounded-[28px] lg:border lg:border-white/80 lg:shadow-2xl overflow-hidden bg-[var(--app-bg)] grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] min-h-[calc(100vh-2rem)]">
+    <div className="min-h-screen pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-6 lg:p-4">
+      <div className="max-w-[1440px] mx-auto lg:rounded-[28px] lg:border lg:border-white/80 lg:shadow-2xl overflow-x-clip bg-[var(--app-bg)] grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] min-h-[100dvh] lg:min-h-[calc(100vh-2rem)]">
+        {/* FOND SOMBRE DU TIROIR MOBILE (TAP POUR FERMER) */}
+        {mobileMenuOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* SIDEBAR DESKTOP + TIROIR MOBILE */}
         <aside
-          className={`bg-[var(--app-surface)] border-r border-[var(--app-border)] p-4 flex flex-col justify-between gap-5 fixed inset-y-0 left-0 z-50 w-64 transition-transform lg:static lg:w-auto lg:translate-x-0 ${
+          className={`bg-[var(--app-surface)] border-r border-[var(--app-border)] p-4 pb-safe flex flex-col justify-between gap-5 fixed inset-y-0 left-0 z-50 w-[min(82vw,280px)] overflow-y-auto overscroll-contain transition-transform duration-200 ease-out lg:static lg:w-auto lg:translate-x-0 lg:overflow-visible ${
             mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
           }`}
         >
@@ -260,7 +269,7 @@ const FoodiRouterApp: React.FC = () => {
                       setActiveTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold transition ${
+                    className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold transition ${
                       isActive
                         ? 'bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--app-surface-soft)]'
@@ -325,36 +334,114 @@ const FoodiRouterApp: React.FC = () => {
         </aside>
 
         {/* ZONE PRINCIPALE */}
-        <main className="p-4 sm:p-6 space-y-5 min-w-0">
-          {/* TOPBAR */}
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 flex-1 min-w-[220px] max-w-md">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden w-10 h-10 rounded-xl foodi-card flex items-center justify-center shrink-0"
-                aria-label="Menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+        <main className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 min-w-0">
+          {/* TOPBAR MOBILE-FIRST (2 lignes propres sur smartphone, 1 ligne sur desktop) */}
+          <header className="space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+            {/* Ligne 1 Mobile : Hamburger + Nom resto + Réseau + Caisse */}
+            <div className="flex items-center justify-between gap-2 lg:hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="w-10 h-10 rounded-xl foodi-card flex items-center justify-center shrink-0 active:scale-95 transition"
+                  aria-label="Ouvrir le menu"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold truncate leading-tight">
+                    {currentRestaurant.name}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-1.5 truncate">
+                    <span>{currentRestaurant.city}</span>
+                    {isCloudSession && <span className="text-sky-700 font-bold">• ☁️ Cloud</span>}
+                  </div>
+                </div>
+              </div>
 
-              <div className="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-full foodi-card">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleSimulatedOffline}
+                  className={`w-9 h-9 rounded-full inline-flex items-center justify-center border shrink-0 ${
+                    isOnline
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-amber-100 border-amber-300 text-amber-900'
+                  }`}
+                  title={isOnline ? 'En ligne (cliquer pour tester 2G)' : 'Mode hors-ligne 2G actif'}
+                  aria-label={isOnline ? 'En ligne' : 'Hors-ligne'}
+                >
+                  {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('dashboard');
+                    setCartOpen(true);
+                  }}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm shrink-0 ${
+                    cartCount > 0 ? 'btn-accent' : 'foodi-card'
+                  }`}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Caisse</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-black/15 text-[10px]">
+                    {cartCount}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Barre de recherche (ligne 2 compacte mobile / gauche sur desktop) */}
+            <div className="flex items-center gap-2 flex-1 lg:max-w-md">
+              <div className="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-full foodi-card min-w-0">
                 <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <input
                   id="foodi-global-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Rechercher plat ou client..."
-                  className="w-full bg-transparent text-xs outline-none"
+                  className="w-full bg-transparent text-xs outline-none min-w-0"
                 />
-                <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-[var(--app-bg)] text-[10px] font-bold text-[var(--text-muted)]">
+                <span className="hidden lg:inline px-1.5 py-0.5 rounded bg-[var(--app-bg)] text-[10px] font-bold text-[var(--text-muted)]">
                   ⌘K
                 </span>
               </div>
+
+              {/* Raccourcis rapides Calendrier & Aide sur Mobile */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('calendrier')}
+                className={`lg:hidden relative min-h-[40px] px-2.5 py-2 rounded-full text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 transition ${
+                  activeTab === 'calendrier' ? 'btn-brand shadow-sm' : 'foodi-card'
+                }`}
+                aria-label="Calendrier"
+              >
+                <CalendarDays className="w-4 h-4" />
+                <span className="capitalize hidden xs:inline sm:inline">{todayShortLabel}</span>
+                {todayPendingEventsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[var(--brand-accent)] text-white">
+                    {todayPendingEventsCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('aide')}
+                className={`lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 transition ${
+                  activeTab === 'aide' ? 'btn-brand shadow-sm' : 'foodi-card'
+                }`}
+                aria-label="Aide et FAQ"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Raccourci Aide & FAQ (Desktop + Mobile) */}
+            {/* Actions Desktop (lg+) */}
+            <div className="hidden lg:flex items-center gap-2 flex-wrap">
+              {/* Raccourci Aide & FAQ */}
               <button
                 type="button"
                 onClick={() => setActiveTab('aide')}
@@ -367,10 +454,10 @@ const FoodiRouterApp: React.FC = () => {
                 aria-label="Aide et FAQ"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Aide &amp; FAQ</span>
+                <span>Aide &amp; FAQ</span>
               </button>
 
-              {/* Raccourci Calendrier en direct (Desktop + Mobile) */}
+              {/* Raccourci Calendrier en direct */}
               <button
                 type="button"
                 onClick={() => setActiveTab('calendrier')}
@@ -403,7 +490,7 @@ const FoodiRouterApp: React.FC = () => {
                   title="Vos données sont sauvegardées en temps réel dans Supabase PostgreSQL"
                 >
                   <span>☁️</span>
-                  <span className="hidden sm:inline">Supabase</span>
+                  <span>Supabase</span>
                 </span>
               )}
 
@@ -419,7 +506,7 @@ const FoodiRouterApp: React.FC = () => {
                 title="Cliquer pour tester le mode hors-ligne 2G"
               >
                 {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">
+                <span>
                   {isOnline
                     ? 'En ligne'
                     : `Hors-ligne${pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}`}
@@ -445,7 +532,7 @@ const FoodiRouterApp: React.FC = () => {
               </button>
 
               {/* Profil Gérant (initiales réelles du compte connecté) */}
-              <div className="hidden sm:flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full foodi-card">
+              <div className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full foodi-card">
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-extrabold shrink-0"
                   style={{
@@ -523,13 +610,13 @@ const FoodiRouterApp: React.FC = () => {
       </div>
 
       {/* BARRE DE NAVIGATION BASSE MOBILE (SPÉCIAL SMARTPHONE ANDROID RESTOS DE RUE) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[var(--app-border)] px-2 py-1.5 grid grid-cols-5 gap-1 shadow-lg">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[var(--app-border)] px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-[0_-6px_24px_-8px_rgba(24,24,27,0.12)]">
         {[
           { id: 'dashboard', label: 'Caisse', icon: <LayoutDashboard className="w-4 h-4" /> },
           { id: 'kds', label: 'Cuisine', icon: <Flame className="w-4 h-4" />, badge: activeKitchenCount },
           { id: 'livraisons', label: 'Livreurs', icon: <Bike className="w-4 h-4" />, badge: activeDeliveryCount },
           { id: 'menu', label: 'Menu QR', icon: <QrCode className="w-4 h-4" /> },
-          { id: 'caisse', label: 'Stats', icon: <BarChart3 className="w-4 h-4" /> }
+          { id: 'caisse', label: 'Journal', icon: <BarChart3 className="w-4 h-4" /> }
         ].map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -537,14 +624,14 @@ const FoodiRouterApp: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id as AppTab)}
-              className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold ${
+              className={`relative min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold transition active:scale-95 ${
                 isActive ? 'text-[var(--brand-primary)] bg-[var(--brand-primary-soft)]' : 'text-[var(--text-muted)]'
               }`}
             >
               {item.icon}
-              <span className="mt-0.5">{item.label}</span>
+              <span className="mt-0.5 leading-none">{item.label}</span>
               {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute top-0.5 right-2.5 w-4 h-4 rounded-full bg-[#CC5833] text-white text-[9px] font-extrabold flex items-center justify-center">
+                <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#CC5833] text-white text-[9px] font-extrabold flex items-center justify-center">
                   {item.badge}
                 </span>
               )}
@@ -579,7 +666,7 @@ const ToastBanner: React.FC<{ message: string }> = ({ message }) => (
   <div
     role="status"
     aria-live="polite"
-    className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#18181B] text-white text-xs font-bold shadow-2xl whitespace-nowrap"
+    className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] px-4 py-2.5 rounded-2xl sm:rounded-full bg-[#18181B] text-white text-xs font-bold shadow-2xl text-center break-words"
   >
     {message}
   </div>

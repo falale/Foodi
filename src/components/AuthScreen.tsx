@@ -115,9 +115,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
       }}
     >
       <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl sm:rounded-[30px] overflow-hidden border border-white/70 shadow-[0_28px_70px_-24px_rgba(28,40,34,0.35)]">
-        {/* Colonne Gauche : Hero Éditorial Ultra-Gras + Icônes Animées */}
+        {/* Colonne Gauche : Hero Éditorial Ultra-Gras + Icônes Animées (en bas sur mobile, à gauche sur desktop) */}
         <div
-          className="relative overflow-hidden lg:col-span-5 p-5 sm:p-7 lg:p-9 text-white flex flex-col justify-between gap-7"
+          className="order-2 lg:order-1 relative overflow-hidden lg:col-span-5 p-5 sm:p-7 lg:p-9 text-white flex flex-col justify-between gap-7"
           style={{ background: 'linear-gradient(155deg, #2E4036 0%, #1C2822 65%, #151F1A 100%)' }}
         >
           {/* Halo lumineux discret en arrière-plan */}
@@ -235,14 +235,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
           </div>
         </div>
 
-        {/* Colonne Droite : Arrière-plan coloré chaleureux + Visuel culinaire + Formulaire épuré */}
+        {/* Colonne Droite : Mobile-First en premier sur téléphone (order-1 lg:order-2) */}
         <div
-          className="relative overflow-hidden lg:col-span-7 p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-4 sm:gap-5"
+          className="order-1 lg:order-2 relative overflow-hidden lg:col-span-7 p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-3.5 sm:gap-5"
           style={{
             background:
               'linear-gradient(145deg, #FFF7EB 0%, #FDEBD2 48%, #F8D6AE 100%)'
           }}
         >
+          {/* En-tête marque compact visible uniquement sur mobile (accès direct au formulaire sans scroller) */}
+          <div className="relative z-10 flex items-center justify-between gap-2 lg:hidden">
+            <div className="flex items-center gap-2.5">
+              <FoodiLogo size={38} className="shrink-0 drop-shadow-md" />
+              <div>
+                <div className="text-base font-extrabold tracking-tight leading-none text-[#1C2822]">
+                  Foodi App
+                </div>
+                <div className="text-[10.5px] font-semibold text-[#5B645E] mt-0.5">
+                  Caisse POS • Cuisine KDS • 0 % comm.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={loginDemo}
+              className="px-3 py-1.5 rounded-full bg-[#2E4036] text-white text-[11px] font-extrabold inline-flex items-center gap-1 shadow-sm shrink-0"
+            >
+              <Zap className="w-3 h-3 text-[#FCD34D]" />
+              <span>Démo</span>
+            </button>
+          </div>
           {/* Halos colorés doux en arrière-plan (chaleureux & gastronomique) */}
           <div
             className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full opacity-35 blur-3xl"

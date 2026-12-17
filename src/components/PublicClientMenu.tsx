@@ -296,7 +296,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
               )}
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {deliveryZones.map((z) => {
                 const isSelected = activeZone?.id === z.id;
                 return (
@@ -338,7 +338,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
       </div>
 
       {/* Catégories */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         <button
           type="button"
           onClick={() => setActiveCat('all')}
@@ -487,7 +487,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl"
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-safe space-y-3.5 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain"
           >
             <h3 className="text-base font-extrabold">Confirmer votre commande</h3>
 

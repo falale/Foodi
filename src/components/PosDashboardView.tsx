@@ -243,16 +243,16 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
         {/* COLONNE CENTRE-GAUCHE (8 cols sur desktop) */}
         <div className="xl:col-span-8 space-y-5 min-w-0">
           {/* 1. HERO BANNER DRIBBBLE ADAPTÉ FOODI */}
-          <div className="hero-gradient rounded-[24px] p-5 sm:p-7 border border-[var(--app-border)] grid grid-cols-1 md:grid-cols-12 gap-4 items-center overflow-hidden">
-            <div className="md:col-span-7 space-y-3">
+          <div className="hero-gradient rounded-[22px] sm:rounded-[24px] p-4 sm:p-7 border border-[var(--app-border)] grid grid-cols-1 md:grid-cols-12 gap-4 items-center overflow-hidden">
+            <div className="md:col-span-7 space-y-2.5 sm:space-y-3">
               {currentSubscription?.status === 'trialing' && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-[var(--app-border)] text-[11px] font-bold text-[var(--brand-primary)]">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-[var(--app-border)] text-[10.5px] sm:text-[11px] font-bold text-[var(--brand-primary)]">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
                   <span>Essai gratuit Performance : {trialDaysLeft} jour(s) restant(s)</span>
                 </div>
               )}
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight leading-tight">
                 Caisse Rapide,{' '}
                 <span style={{ color: 'var(--brand-primary)' }}>Zéro Commission !</span>
               </h1>
@@ -261,26 +261,26 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                 <strong>{currentRestaurant.name}</strong>.
               </p>
 
-              <div className="flex flex-wrap gap-2.5 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
                   onClick={onOpenPublicMenu}
-                  className="btn-brand px-4 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 shadow-md"
+                  className="flex-1 sm:flex-none min-h-[42px] btn-brand px-4 py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-md"
                 >
-                  <QrCode className="w-3.5 h-3.5" />
-                  <span>Ouvrir Menu Client</span>
+                  <QrCode className="w-3.5 h-3.5 shrink-0" />
+                  <span>Menu Client</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('kds')}
-                  className="px-4 py-2.5 rounded-full bg-white border border-[var(--app-border-strong)] text-xs font-bold hover:border-[var(--brand-primary)] transition"
+                  className="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 rounded-full bg-white border border-[var(--app-border-strong)] text-xs font-bold hover:border-[var(--brand-primary)] inline-flex items-center justify-center transition"
                 >
-                  🔥 Cuisine KDS ({stats.activeKitchen})
+                  🔥 Cuisine ({stats.activeKitchen})
                 </button>
               </div>
             </div>
 
-            <div className="md:col-span-5 flex justify-end">
+            <div className="md:col-span-5 flex justify-center md:justify-end">
               {(() => {
                 const featuredImg =
                   menuItems.find((m) => m.isPopular && m.imageUrl)?.imageUrl ||
@@ -313,11 +313,11 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
             </div>
           </div>
 
-          {/* 2. CATÉGORIES FILTRABLES */}
+          {/* 2. CATÉGORIES FILTRABLES (carrousel tactile horizontal sur mobile, grille sur tablette/desktop) */}
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-base font-extrabold">Catégories du Menu</h2>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -405,11 +405,11 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
               </form>
             )}
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+            <div className="flex overflow-x-auto no-scrollbar snap-x gap-2 pb-1 sm:grid sm:grid-cols-6 sm:overflow-visible sm:gap-2.5 sm:pb-0">
               <button
                 type="button"
                 onClick={() => setActiveCategory('all')}
-                className={`rounded-2xl p-3 flex flex-col items-center gap-1.5 border transition ${
+                className={`shrink-0 min-w-[82px] sm:min-w-0 snap-start rounded-2xl p-2.5 sm:p-3 flex flex-col items-center gap-1 sm:gap-1.5 border transition ${
                   activeCategory === 'all'
                     ? 'btn-brand border-transparent shadow-md'
                     : 'foodi-card hover:border-[var(--brand-primary)]'
@@ -423,14 +423,14 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`rounded-2xl p-3 flex flex-col items-center gap-1.5 border transition ${
+                  className={`shrink-0 min-w-[88px] sm:min-w-0 snap-start rounded-2xl p-2.5 sm:p-3 flex flex-col items-center gap-1 sm:gap-1.5 border transition ${
                     activeCategory === cat.id
                       ? 'btn-brand border-transparent shadow-md'
                       : 'foodi-card hover:border-[var(--brand-primary)]'
                   }`}
                 >
                   <span className="text-xl">{cat.emoji}</span>
-                  <span className="text-[11px] font-bold truncate max-w-full">{cat.name}</span>
+                  <span className="text-[11px] font-bold truncate max-w-[78px] sm:max-w-full">{cat.name}</span>
                 </button>
               ))}
               <button
@@ -440,7 +440,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                   setNewCatName('');
                   setCatModalOpen(true);
                 }}
-                className="rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-[var(--app-border-strong)] hover:border-[var(--brand-accent)] text-[var(--text-secondary)] hover:text-[var(--brand-accent)] transition"
+                className="shrink-0 min-w-[82px] sm:min-w-0 snap-start rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center gap-1 sm:gap-1.5 border-2 border-dashed border-[var(--app-border-strong)] hover:border-[var(--brand-accent)] text-[var(--text-secondary)] hover:text-[var(--brand-accent)] transition"
                 title="Ajouter une nouvelle catégorie"
               >
                 <Plus className="w-5 h-5" />
@@ -472,18 +472,18 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
                 {filteredDishes.map((dish) => {
                   const isFav = favorites.has(dish.id);
                   return (
                     <article
                       key={dish.id}
-                      className={`foodi-card rounded-[20px] p-2.5 flex flex-col justify-between transition hover:-translate-y-0.5 ${
+                      className={`foodi-card rounded-[18px] sm:rounded-[20px] p-2 sm:p-2.5 flex flex-col justify-between transition hover:-translate-y-0.5 ${
                         !dish.isAvailable ? 'opacity-65' : ''
                       }`}
                     >
                       <div>
-                        <div className="relative rounded-2xl overflow-hidden aspect-[4/3] mb-2.5 bg-[var(--app-surface-soft)]">
+                        <div className="relative rounded-xl sm:rounded-2xl overflow-hidden aspect-[4/3] mb-2 sm:mb-2.5 bg-[var(--app-surface-soft)]">
                           {dish.imageUrl ? (
                             <img
                               src={dish.imageUrl}
@@ -543,17 +543,17 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 px-1 pt-3 mt-2 border-t border-[var(--app-border)]">
-                        <span className="text-sm font-extrabold tabular-nums">
+                      <div className="flex items-center justify-between gap-1.5 sm:gap-2 px-0.5 sm:px-1 pt-2.5 sm:pt-3 mt-2 border-t border-[var(--app-border)]">
+                        <span className="text-xs sm:text-sm font-extrabold tabular-nums truncate">
                           {formatShortFcfa(dish.priceFcfa)}
                         </span>
                         <button
                           type="button"
                           disabled={!dish.isAvailable}
                           onClick={() => handleQuickAddClick(dish)}
-                          className="btn-brand disabled:opacity-40 px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1"
+                          className="btn-brand disabled:opacity-40 min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 shrink-0"
                         >
-                          <span>Ajouter</span>
+                          <span className="hidden sm:inline">Ajouter</span>
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -692,51 +692,80 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
       </div>
 
       {/* BANDEAU KPI BAS (4 CARTES) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="foodi-card rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">Total commandes</div>
-            <div className="text-lg font-extrabold tabular-nums mt-0.5">{orders.length}</div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="foodi-card rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-semibold text-[var(--text-muted)] truncate">
+              Total commandes
+            </div>
+            <div className="text-base sm:text-lg font-extrabold tabular-nums mt-0.5">{orders.length}</div>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base sm:text-lg shrink-0">
             🛒
           </span>
         </div>
 
-        <div className="foodi-card rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">Revenus nets 0%</div>
-            <div className="text-lg font-extrabold tabular-nums mt-0.5">
+        <div className="foodi-card rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-semibold text-[var(--text-muted)] truncate">
+              Revenus nets 0%
+            </div>
+            <div className="text-base sm:text-lg font-extrabold tabular-nums mt-0.5">
               {formatCompactFcfa(stats.totalRevenue)}
             </div>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base sm:text-lg shrink-0">
             🌊
           </span>
         </div>
 
-        <div className="foodi-card rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">Commissions sauvées</div>
-            <div className="text-lg font-extrabold tabular-nums mt-0.5 text-emerald-700">
+        <div className="foodi-card rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-semibold text-[var(--text-muted)] truncate">
+              Commissions sauvées
+            </div>
+            <div className="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 text-emerald-700">
               +{formatCompactFcfa(stats.savedCommission)}
             </div>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-base sm:text-lg shrink-0">
             💎
           </span>
         </div>
 
-        <div className="foodi-card rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">En cuisine KDS</div>
-            <div className="text-lg font-extrabold tabular-nums mt-0.5">{stats.activeKitchen}</div>
+        <div className="foodi-card rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-semibold text-[var(--text-muted)] truncate">
+              En cuisine KDS
+            </div>
+            <div className="text-base sm:text-lg font-extrabold tabular-nums mt-0.5">
+              {stats.activeKitchen}
+            </div>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-base sm:text-lg shrink-0">
             🔥
           </span>
         </div>
       </div>
+
+      {/* BARRE FLOTTANTE PANIER MOBILE (1 TAP POUR ENCAISSER DEPUIS UN SMARTPHONE) */}
+      {cartResolved.rows.length > 0 && !cartOpen && (
+        <div className="lg:hidden fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom))] inset-x-3 z-30">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="w-full min-h-[50px] px-4 py-3 rounded-full btn-accent shadow-2xl flex items-center justify-between gap-3 text-xs sm:text-sm font-extrabold"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 shrink-0" />
+              <span>
+                Caisse ({cart.reduce((s, e) => s + e.quantity, 0)} art.)
+              </span>
+            </span>
+            <span className="tabular-nums">{formatFcfa(cartResolved.total)} • Encaisser →</span>
+          </button>
+        </div>
+      )}
 
       {/* MODALE SÉLECTION D'OPTION PLAT */}
       {optionDish && (
@@ -802,7 +831,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
           onClick={() => setCartOpen(false)}
         >
           <aside
-            className="w-full max-w-md bg-white h-full p-5 flex flex-col justify-between shadow-2xl overflow-y-auto"
+            className="w-full max-w-md bg-white h-[100dvh] p-4 sm:p-5 pb-safe flex flex-col justify-between shadow-2xl overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
@@ -841,15 +870,17 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => changeCartQty(row.index, -1)}
-                          className="w-7 h-7 rounded-full bg-white border border-[var(--app-border-strong)] flex items-center justify-center"
+                          className="w-8 h-8 rounded-full bg-white border border-[var(--app-border-strong)] flex items-center justify-center active:scale-95"
+                          aria-label="Retirer 1"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-xs font-extrabold w-4 text-center">{row.quantity}</span>
+                        <span className="text-xs font-extrabold w-5 text-center">{row.quantity}</span>
                         <button
                           type="button"
                           onClick={() => changeCartQty(row.index, 1)}
-                          className="w-7 h-7 rounded-full bg-white border border-[var(--app-border-strong)] flex items-center justify-center"
+                          className="w-8 h-8 rounded-full bg-white border border-[var(--app-border-strong)] flex items-center justify-center active:scale-95"
+                          aria-label="Ajouter 1"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -887,33 +918,34 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   value={tableOrZone}
                   onChange={(e) => setTableOrZone(e.target.value)}
                   placeholder={serviceMode === 'delivery' ? 'Quartier / Zone' : 'N° Table'}
-                  className="px-3 py-2 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
                 />
                 <input
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Nom client (optionnel)"
-                  className="px-3 py-2 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
+                  type="tel"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="Tél WhatsApp client"
-                  className="px-3 py-2 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
                 />
                 <input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Note cuisine..."
-                  className="px-3 py-2 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-xs outline-none focus:border-[var(--brand-primary)]"
                 />
               </div>
 

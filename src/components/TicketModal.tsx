@@ -33,19 +33,19 @@ export const TicketModal: React.FC<TicketModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-[var(--app-border)]"
+        className="w-full max-w-md max-h-[92dvh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-[var(--app-border)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--app-border)] no-print">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--app-border)] no-print shrink-0">
           <div className="text-sm font-extrabold">Ticket Cuisine &amp; Client</div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full foodi-soft flex items-center justify-center hover:opacity-80"
+            className="w-9 h-9 rounded-full foodi-soft flex items-center justify-center hover:opacity-80"
             aria-label="Fermer"
           >
             <X className="w-4 h-4" />
@@ -53,7 +53,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
         </div>
 
         {/* Zone imprimable (format ticket thermique 80mm / A4) */}
-        <div className="printable-area p-6 bg-[#FAF8F2] font-sans text-[#1A1A1A]">
+        <div className="printable-area p-5 sm:p-6 bg-[#FAF8F2] font-sans text-[#1A1A1A] overflow-y-auto overscroll-contain">
           <div className="text-center border-b border-dashed border-black/20 pb-3 mb-3">
             <div className="text-sm font-extrabold uppercase tracking-wide">{restaurant.name}</div>
             <div className="text-[11px] text-black/65">
@@ -122,12 +122,12 @@ export const TicketModal: React.FC<TicketModalProps> = ({
         </div>
 
         {/* Actions Ticket */}
-        <div className="p-4 bg-white border-t border-[var(--app-border)] space-y-2 no-print">
+        <div className="p-4 pb-safe bg-white border-t border-[var(--app-border)] space-y-2 no-print shrink-0">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="py-2.5 px-3 rounded-xl foodi-soft border border-[var(--app-border-strong)] text-xs font-bold flex items-center justify-center gap-1.5 hover:border-[var(--brand-primary)]"
+              className="min-h-[44px] py-2.5 px-3 rounded-xl foodi-soft border border-[var(--app-border-strong)] text-xs font-bold flex items-center justify-center gap-1.5 hover:border-[var(--brand-primary)]"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Imprimer ticket</span>
@@ -136,19 +136,19 @@ export const TicketModal: React.FC<TicketModalProps> = ({
               href={waUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-2.5 px-3 rounded-xl bg-[#16A34A] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#15803D]"
+              className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#16A34A] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#15803D]"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>Envoyer WhatsApp</span>
             </a>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {statusMeta.nextStatus && onAdvanceStatus && (
               <button
                 type="button"
                 onClick={() => onAdvanceStatus(order)}
-                className="flex-1 py-2.5 px-3 rounded-xl btn-brand text-xs font-bold"
+                className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl btn-brand text-xs font-bold"
               >
                 {statusMeta.nextLabel}
               </button>
@@ -157,7 +157,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenTracking(order.trackingToken)}
-                className="py-2.5 px-3 rounded-xl border border-[var(--app-border-strong)] text-xs font-bold flex items-center justify-center gap-1 hover:border-[var(--brand-primary)]"
+                className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[var(--app-border-strong)] text-xs font-bold flex items-center justify-center gap-1 hover:border-[var(--brand-primary)]"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Suivi client</span>

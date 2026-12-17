@@ -587,12 +587,12 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
         </div>
 
         {!standaloneRiderMode && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex p-1 rounded-full bg-white border border-[var(--app-border)] shadow-sm">
+          <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 rounded-2xl sm:rounded-full bg-white border border-[var(--app-border)] shadow-sm gap-1">
               <button
                 type="button"
                 onClick={() => setSubView('dispatch')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
+                className={`min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full text-xs font-extrabold transition text-center ${
                   effectiveView === 'dispatch' ? 'btn-brand' : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -601,7 +601,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSubView('rider')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
+                className={`min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full text-xs font-extrabold transition text-center ${
                   effectiveView === 'rider' ? 'btn-accent' : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -612,10 +612,10 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
             <button
               type="button"
               onClick={copyRiderMobileLink}
-              className="px-3 py-2 rounded-full foodi-card text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-white"
+              className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-full foodi-card text-[11px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-white"
               title="Lien direct pour le smartphone du livreur"
             >
-              <Copy className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+              <Copy className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
               <span>Lien mobile livreur</span>
             </button>
           </div>
@@ -628,51 +628,51 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
       {effectiveView === 'dispatch' && (
         <>
           {/* KPI Flotte Locale */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="foodi-card rounded-2xl p-4">
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="foodi-card rounded-2xl p-3 sm:p-4">
+              <div className="text-[10.5px] sm:text-[11px] font-bold text-[var(--text-muted)]">
                 Localités couvertes
               </div>
-              <div className="text-2xl font-extrabold text-[var(--brand-primary)] mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-extrabold text-[var(--brand-primary)] mt-1 tabular-nums">
                 {zones.filter((z) => z.isActive).length} zones
               </div>
-              <div className="text-[10.5px] text-emerald-700 font-semibold mt-0.5">
+              <div className="text-[10px] sm:text-[10.5px] text-emerald-700 font-semibold mt-0.5">
                 Rayon court • Plat chaud 🔥
               </div>
             </div>
 
-            <div className="foodi-card rounded-2xl p-4">
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">
+            <div className="foodi-card rounded-2xl p-3 sm:p-4">
+              <div className="text-[10.5px] sm:text-[11px] font-bold text-[var(--text-muted)]">
                 Livreurs disponibles
               </div>
-              <div className="text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">
                 {availableRidersCount} / {riders.length}
               </div>
-              <div className="text-[10.5px] text-[var(--text-secondary)] mt-0.5">
+              <div className="text-[10px] sm:text-[10.5px] text-[var(--text-secondary)] mt-0.5">
                 Positionnés par quartier
               </div>
             </div>
 
-            <div className="foodi-card rounded-2xl p-4">
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">
+            <div className="foodi-card rounded-2xl p-3 sm:p-4">
+              <div className="text-[10.5px] sm:text-[11px] font-bold text-[var(--text-muted)]">
                 Courses GPS en route
               </div>
-              <div className="text-2xl font-extrabold text-[var(--brand-accent)] mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-extrabold text-[var(--brand-accent)] mt-1 tabular-nums">
                 {activeOnWayCount}
               </div>
-              <div className="text-[10.5px] text-[var(--text-secondary)] mt-0.5">
+              <div className="text-[10px] sm:text-[10.5px] text-[var(--text-secondary)] mt-0.5">
                 Suivies en direct par client
               </div>
             </div>
 
-            <div className="foodi-card rounded-2xl p-4">
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">
+            <div className="foodi-card rounded-2xl p-3 sm:p-4">
+              <div className="text-[10.5px] sm:text-[11px] font-bold text-[var(--text-muted)]">
                 Livraisons aujourd&apos;hui
               </div>
-              <div className="text-2xl font-extrabold text-[var(--text-primary)] mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mt-1 tabular-nums">
                 {totalDeliveriesTodayAllRiders}
               </div>
-              <div className="text-[10.5px] text-emerald-700 font-semibold mt-0.5">
+              <div className="text-[10px] sm:text-[10.5px] text-emerald-700 font-semibold mt-0.5">
                 0 % commission plateforme
               </div>
             </div>
@@ -695,11 +695,11 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                 <h3 className="text-sm font-extrabold">
                   Commandes Livraison ({filteredDispatchOrders.length})
                 </h3>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="w-full sm:w-auto flex overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pb-1 sm:pb-0">
                   <button
                     type="button"
                     onClick={() => setZoneFilter('all')}
-                    className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                    className={`shrink-0 whitespace-nowrap min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold border ${
                       zoneFilter === 'all'
                         ? 'btn-brand border-transparent'
                         : 'bg-white border-[var(--app-border)] text-[var(--text-secondary)]'
@@ -712,7 +712,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                       key={z.id}
                       type="button"
                       onClick={() => setZoneFilter(z.id)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                      className={`shrink-0 whitespace-nowrap min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold border ${
                         zoneFilter === z.id
                           ? 'btn-brand border-transparent'
                           : 'bg-white border-[var(--app-border)] text-[var(--text-secondary)]'

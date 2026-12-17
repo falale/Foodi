@@ -18,6 +18,7 @@ interface KdsKitchenViewProps {
 export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) => {
   const { currentRestaurant, orders, updateOrderStatus, toggleOrderPaid, showToast } = useFoodi();
   const [filterMode, setFilterMode] = useState<'all' | ServiceMode>('all');
+  const [mobileColIdx, setMobileColIdx] = useState<number>(0);
 
   if (!currentRestaurant) return null;
 
@@ -47,7 +48,7 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
             Toutes les commandes comptoir, QR Table et WhatsApp arrivent ici en temps réel.
           </p>
         </div>
-        <div className="inline-flex p-1 rounded-full foodi-card gap-1">
+        <div className="w-full sm:w-auto flex overflow-x-auto no-scrollbar p-1 rounded-2xl sm:rounded-full foodi-card gap-1">
           {[
             { id: 'all', label: 'Toutes' },
             { id: 'dine_in', label: '🍽️ Sur place' },
@@ -58,7 +59,7 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
               key={f.id}
               type="button"
               onClick={() => setFilterMode(f.id as 'all' | ServiceMode)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
+              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-bold transition ${
                 filterMode === f.id ? 'btn-brand' : 'text-[var(--text-secondary)]'
               }`}
             >
@@ -68,12 +69,48 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
         </div>
       </div>
 
+      {/* Onglets mobiles rapides (évite de scroller 3 colonnes empilées sur smartphone) */}
+      <div className="grid grid-cols-3 gap-1.5 lg:hidden">
+        {columns.map((col, idx) => {
+          const count = filtered.filter((o) => col.statuses.includes(o.status)).length;
+          const active = mobileColIdx === idx;
+          return (
+            <button
+              key={col.title}
+              type="button"
+              onClick={() => setMobileColIdx(idx)}
+              className={`min-h-[44px] px-2 py-2 rounded-2xl text-[11px] font-extrabold border flex flex-col items-center justify-center gap-0.5 transition ${
+                active
+                  ? 'btn-brand border-transparent shadow-sm'
+                  : 'foodi-card text-[var(--text-secondary)]'
+              }`}
+            >
+              <span>
+                {col.emoji} {col.title.split(' /')[0]}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  active ? 'bg-white/20 text-white' : 'foodi-soft text-[var(--text-primary)]'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* 3 Colonnes Opérationnelles */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        {columns.map((col) => {
+        {columns.map((col, idx) => {
           const list = filtered.filter((o) => col.statuses.includes(o.status));
           return (
-            <div key={col.title} className="foodi-card rounded-[22px] p-4 space-y-3">
+            <div
+              key={col.title}
+              className={`foodi-card rounded-[22px] p-3.5 sm:p-4 space-y-3 ${
+                mobileColIdx === idx ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
                 <span className="text-sm font-extrabold">
                   {col.emoji} {col.title}
@@ -155,7 +192,7 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
                             <button
                               type="button"
                               onClick={() => handleAdvance(ord)}
-                              className="flex-1 py-2.5 px-3 rounded-xl btn-brand text-xs font-extrabold"
+                              className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl btn-brand text-xs font-extrabold"
                             >
                               {meta.nextLabel}
                             </button>
@@ -163,7 +200,7 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
                           <button
                             type="button"
                             onClick={() => onOpenTicket(ord)}
-                            className="p-2.5 rounded-xl bg-white border border-[var(--app-border-strong)] hover:border-[var(--brand-primary)]"
+                            className="w-11 h-11 rounded-xl bg-white border border-[var(--app-border-strong)] hover:border-[var(--brand-primary)] flex items-center justify-center shrink-0"
                             title="Voir / Imprimer le ticket"
                           >
                             <Printer className="w-4 h-4" />
@@ -172,7 +209,7 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
                             href={waUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-2.5 rounded-xl bg-[#16A34A] text-white hover:bg-[#15803D]"
+                            className="w-11 h-11 rounded-xl bg-[#16A34A] text-white hover:bg-[#15803D] flex items-center justify-center shrink-0"
                             title="Notifier le client sur WhatsApp"
                           >
                             <MessageCircle className="w-4 h-4" />
