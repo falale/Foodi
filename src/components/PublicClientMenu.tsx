@@ -741,7 +741,11 @@ export const PublicOrderTracking: React.FC<{
         </div>
         <div>
           <div className="text-xs font-bold uppercase text-[var(--text-muted)]">{restaurant.name}</div>
-          <h1 className="text-2xl font-extrabold mt-1">Ticket {order.orderNumber}</h1>
+          <h1 className="text-2xl font-extrabold mt-1">
+            {order.orderNumber.toLowerCase().startsWith('ticket')
+              ? order.orderNumber
+              : `Ticket ${order.orderNumber}`}
+          </h1>
           <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-extrabold ${statusMeta.pillClass}`}>
             {statusMeta.label}
           </span>
@@ -823,6 +827,9 @@ export const PublicOrderTracking: React.FC<{
           <div className="border-t border-[var(--app-border)] pt-2 flex justify-between text-sm font-extrabold">
             <span>Total ({getPaymentLabel(order.paymentMethod)})</span>
             <span>{formatFcfa(order.totalFcfa)}</span>
+          </div>
+          <div className="border-t border-dashed border-[var(--app-border-strong)] pt-2 text-center text-xs font-bold text-[var(--text-primary)]">
+            Merci de votre commande
           </div>
         </div>
 

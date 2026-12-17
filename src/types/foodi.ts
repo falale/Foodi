@@ -95,6 +95,7 @@ export interface Restaurant {
   waveMerchantPhone: string;
   omMerchantPhone: string;
   riderPin?: string;
+  nextTicketNumber?: number;
   themeMode: ThemeMode;
   isOpen: boolean;
   createdAt: string;

@@ -115,6 +115,10 @@ export const TicketModal: React.FC<TicketModalProps> = ({
               {order.paymentStatus === 'paid' ? 'PAYÉ ✓' : 'À ENCAISSER'}
             </span>
           </div>
+
+          <div className="mt-3 pt-2.5 border-t border-dashed border-black/20 text-center text-xs font-bold text-[#1A1A1A]">
+            Merci de votre commande
+          </div>
         </div>
 
         {/* Actions Ticket */}

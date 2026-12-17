@@ -40,7 +40,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
   const [whatsappPhone, setWhatsappPhone] = useState('+221 77 ');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [template, setTemplate] = useState<StarterTemplate>('africain');
+  const [template, setTemplate] = useState<StarterTemplate>('vide');
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

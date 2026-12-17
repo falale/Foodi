@@ -105,12 +105,15 @@ export interface DeliveryZoneInput {
   maxDistanceKm: number;
   etaMinutes: string;
   deliveryFeeFcfa: number;
+  centerLat?: number;
+  centerLng?: number;
 }
 
 export interface DeliveryRiderInput {
   name: string;
   phone: string;
   zoneId: string;
+  zoneName?: string;
   vehicle: RiderVehicle;
 }
 
@@ -216,6 +219,26 @@ interface FoodiContextValue {
 
 const FoodiContext = createContext<FoodiContextValue | null>(null);
 
+function getNextTicketNumberForRestaurant(resto: Restaurant, allOrders: Order[]): number {
+  const maxSequential = allOrders
+    .filter((o) => o.restaurantId === resto.id)
+    .reduce((maxVal, ord) => {
+      const m = ord.orderNumber.match(/^Ticket N°\s*(\d+)$/i);
+      if (!m) return maxVal;
+      const parsed = parseInt(m[1], 10);
+      return Number.isFinite(parsed) ? Math.max(maxVal, parsed) : maxVal;
+    }, 0);
+  const storedNext =
+    typeof resto.nextTicketNumber === 'number' && resto.nextTicketNumber >= 1
+      ? resto.nextTicketNumber
+      : 1;
+  return Math.max(storedNext, maxSequential + 1);
+}
+
+function formatTicketLabel(orderNumber: string): string {
+  return orderNumber.toLowerCase().startsWith('ticket') ? orderNumber : `Ticket ${orderNumber}`;
+}
+
 function buildInitialGpsTracking(zone: DeliveryZone, progressPct = 0, isLive = false): OrderGpsTracking {
   const lat = zone.centerLat || 14.7167;
   const lng = zone.centerLng || -17.4677;
@@ -243,16 +266,29 @@ function buildInitialGpsTracking(zone: DeliveryZone, progressPct = 0, isLive = f
 }
 
 function hydrateDatabase(parsed: FoodiDatabase): FoodiDatabase {
-  const existingZones = (Array.isArray(parsed.deliveryZones) ? parsed.deliveryZones : []).map((z) => ({
-    ...z,
-    centerLat: typeof z.centerLat === 'number' ? z.centerLat : 14.7167,
-    centerLng: typeof z.centerLng === 'number' ? z.centerLng : -17.4677
-  }));
-  const existingRiders = Array.isArray(parsed.deliveryRiders) ? [...parsed.deliveryRiders] : [];
-  const hasCalendarField = Array.isArray(parsed.calendarEvents);
-  const existingEvents = hasCalendarField ? [...(parsed.calendarEvents ?? [])] : [];
+  const cloudRestoIds = new Set(
+    parsed.restaurants.filter((r) => isUuid(r.id)).map((r) => r.id)
+  );
 
+  // Purge toute ancienne donnée fictive non-UUID (ex: Moussa Diallo...) qui aurait été injectée localement sur un vrai restaurant Supabase
+  const existingZones = (Array.isArray(parsed.deliveryZones) ? parsed.deliveryZones : [])
+    .filter((z) => !cloudRestoIds.has(z.restaurantId) || isUuid(z.id))
+    .map((z) => ({
+      ...z,
+      centerLat: typeof z.centerLat === 'number' ? z.centerLat : 14.7167,
+      centerLng: typeof z.centerLng === 'number' ? z.centerLng : -17.4677
+    }));
+  const existingRiders = (Array.isArray(parsed.deliveryRiders) ? parsed.deliveryRiders : []).filter(
+    (r) => !cloudRestoIds.has(r.restaurantId) || isUuid(r.id)
+  );
+  const hasCalendarField = Array.isArray(parsed.calendarEvents);
+  const existingEvents = (hasCalendarField ? parsed.calendarEvents ?? [] : []).filter(
+    (e) => !cloudRestoIds.has(e.restaurantId) || isUuid(e.id)
+  );
+
+  // Hydrate les données de démo UNIQUEMENT pour le restaurant Démo local (jamais pour un vrai compte Cloud Supabase)
   for (const resto of parsed.restaurants) {
+    if (resto.id !== 'resto_palais_thieb') continue;
     const hasZones = existingZones.some((z) => z.restaurantId === resto.id);
     const hasRiders = existingRiders.some((r) => r.restaurantId === resto.id);
     if (!hasZones || !hasRiders) {
@@ -359,7 +395,7 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // Ignore quota errors
     }
 
-    if (!import.meta.env.DEV || !isOnline || !devSyncHydratedRef.current) return;
+    if (!import.meta.env.DEV || isSupabaseConfigured || !isOnline || !devSyncHydratedRef.current) return;
     if (applyingRemoteSyncRef.current) {
       applyingRemoteSyncRef.current = false;
       return;
@@ -381,9 +417,9 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
   }, [db, isOnline]);
 
-  // Synchronisation temps réel Wi-Fi en mode dev (commandes QR téléphone -> KDS PC en 2s)
+  // Synchronisation temps réel Wi-Fi en mode dev (uniquement hors mode Supabase)
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || isSupabaseConfigured) return;
     let active = true;
 
     const pullRemote = async (isInitial: boolean) => {
@@ -596,15 +632,9 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const mergeCloudBundle = (bundle: CloudWorkspaceBundle) => {
     const rid = bundle.restaurant.id;
-    const maxCloudSeq = bundle.orders.reduce((maxVal, ord) => {
-      const m = ord.orderNumber.match(/(\d+)/);
-      const num = m ? parseInt(m[1], 10) : 0;
-      return Number.isFinite(num) ? Math.max(maxVal, num) : maxVal;
-    }, 1000);
 
     setDb((prev) => ({
       ...prev,
-      orderSeq: Math.max(prev.orderSeq, maxCloudSeq),
       users: [bundle.user, ...prev.users.filter((u) => u.id !== bundle.user.id)],
       restaurants: [bundle.restaurant, ...prev.restaurants.filter((r) => r.id !== rid)],
       subscriptions: [
@@ -867,7 +897,7 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       categories: [...prev.categories, ...starter.categories],
       menuItems: [...prev.menuItems, ...starter.menuItems],
       deliveryZones: [...prev.deliveryZones, ...deliveryStarter.deliveryZones],
-      deliveryRiders: [...prev.deliveryRiders, ...deliveryStarter.deliveryRiders]
+      deliveryRiders: prev.deliveryRiders
     }));
 
     persistSession(userId);
@@ -943,7 +973,7 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       name: input.name.trim(),
       description: input.description.trim(),
       priceFcfa: Math.max(100, Math.round(input.priceFcfa)),
-      imageUrl: input.imageUrl || '/images/app-hero-dish.jpg',
+      imageUrl: input.imageUrl || '',
       options: input.options.filter(Boolean),
       isAvailable: true,
       isPopular: input.isPopular,
@@ -1095,12 +1125,13 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    const nextSeq = db.orderSeq + 1;
+    const nextTicketNum = getNextTicketNumberForRestaurant(resto, db.orders);
+    const nextTicketAfter = nextTicketNum + 1;
     const nowIso = new Date().toISOString();
     const order: Order = {
       id: newUuid(),
       restaurantId: resto.id,
-      orderNumber: `#FD-${nextSeq}`,
+      orderNumber: `Ticket N° ${nextTicketNum}`,
       trackingToken: newUuid(),
       source: input.source,
       serviceMode: input.serviceMode,
@@ -1170,7 +1201,10 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       return {
         ...prev,
-        orderSeq: nextSeq,
+        orderSeq: Math.max(prev.orderSeq, nextTicketNum),
+        restaurants: prev.restaurants.map((r) =>
+          r.id === resto.id ? { ...r, nextTicketNumber: nextTicketAfter } : r
+        ),
         orders: [order, ...prev.orders],
         customers: nextCustomers
       };
@@ -1178,14 +1212,15 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (isOnline) {
       syncOrderInsert(order, syncedCustomer);
+      syncRestaurantUpdate(resto.id, { nextTicketNumber: nextTicketAfter });
     } else if (isUuid(order.restaurantId)) {
       enqueueCloudOutbox('order_insert', { order, customer: syncedCustomer });
     }
 
     showToast(
       isOnline
-        ? `Ticket ${order.orderNumber} envoyé en cuisine !`
-        : `📡 Hors-ligne : Ticket ${order.orderNumber} sauvegardé en file locale`
+        ? `${formatTicketLabel(order.orderNumber)} envoyé en cuisine !`
+        : `📡 Hors-ligne : ${formatTicketLabel(order.orderNumber)} sauvegardé en file locale`
     );
     return { ok: true, order };
   };
@@ -1412,13 +1447,19 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       maxDistanceKm: Math.max(0.5, Number(input.maxDistanceKm) || 1.8),
       etaMinutes: input.etaMinutes.trim() || '15–20 min',
       deliveryFeeFcfa: Math.max(0, Math.round(input.deliveryFeeFcfa)),
-      centerLat: Number((baseLat + jitter * 0.4).toFixed(5)),
-      centerLng: Number((baseLng + jitter * 0.3).toFixed(5)),
+      centerLat:
+        typeof input.centerLat === 'number'
+          ? Number(input.centerLat.toFixed(5))
+          : Number((baseLat + jitter * 0.4).toFixed(5)),
+      centerLng:
+        typeof input.centerLng === 'number'
+          ? Number(input.centerLng.toFixed(5))
+          : Number((baseLng + jitter * 0.3).toFixed(5)),
       isHotZone: true,
       isActive: true
     };
     setDb((prev) => ({ ...prev, deliveryZones: [...prev.deliveryZones, zone] }));
-    syncDeliveryZoneInsert(zone);
+    void syncDeliveryZoneInsert(zone);
     showToast(`📍 Zone « ${zone.name} » ajoutée à votre secteur chaud`);
     return zone;
   };
@@ -1441,14 +1482,15 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addDeliveryRider = (input: DeliveryRiderInput): DeliveryRider | null => {
     if (!currentRestaurant) return null;
     const zone = deliveryZones.find((z) => z.id === input.zoneId);
-    if (!zone) return null;
+    const resolvedZoneName = zone?.name || input.zoneName?.trim();
+    if (!input.zoneId || !resolvedZoneName) return null;
     const rider: DeliveryRider = {
       id: newUuid(),
       restaurantId: currentRestaurant.id,
       name: input.name.trim(),
       phone: input.phone.trim(),
-      zoneId: zone.id,
-      zoneName: zone.name,
+      zoneId: input.zoneId,
+      zoneName: resolvedZoneName,
       vehicle: input.vehicle,
       status: 'available',
       deliveriesToday: 0,
@@ -1456,8 +1498,13 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       rating: '5.0'
     };
     setDb((prev) => ({ ...prev, deliveryRiders: [rider, ...prev.deliveryRiders] }));
-    syncDeliveryRiderInsert(rider);
-    showToast(`🛵 Livreur ${rider.name} affecté à la zone ${zone.name}`);
+    // Si la zone vient juste d'être créée à l'instant, laisse le temps à l'insert zone avant l'insert FK livreur
+    if (!zone) {
+      window.setTimeout(() => syncDeliveryRiderInsert(rider), 450);
+    } else {
+      syncDeliveryRiderInsert(rider);
+    }
+    showToast(`🛵 Livreur ${rider.name} affecté à la zone ${resolvedZoneName}`);
     return rider;
   };
 
@@ -1547,7 +1594,7 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
     });
     syncOrderDelete(currentRestaurant.id, orderId);
-    showToast(`Ticket ${target.orderNumber} supprimé du journal`);
+    showToast(`${formatTicketLabel(target.orderNumber)} supprimé du journal`);
   };
 
   const deleteCustomer = (customerId: string) => {

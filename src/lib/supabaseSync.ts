@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { buildStarterCatalog } from './seedData';
+import { detectCityKey, getCityCatalog } from './cityNeighborhoods';
 import type {
   BillingCycle,
   CalendarEvent,
@@ -97,60 +98,38 @@ async function provisionRestaurantFromMetadata(params: {
 
   const restaurantId = rpcData.restaurant_id as string;
 
-  // Insère UNIQUEMENT les catégories + le modèle de menu choisi (0 fausse commande, 0 faux client, 0 faux livreur, 0 fausse réservation)
-  const starterCatalog = buildStarterCatalog(restaurantId, params.template);
-  const catIdMap = new Map<string, string>();
-  const catRows = starterCatalog.categories.map((c) => {
-    const uid = newUuid();
-    catIdMap.set(c.id, uid);
-    return {
-      id: uid,
-      restaurant_id: restaurantId,
-      name: c.name,
-      emoji: c.emoji,
-      sort_order: c.sortOrder
-    };
-  });
+  // Insère UNIQUEMENT les catégories de base (0 plat démo, 0 image démo, 0 fausse commande, 0 faux client, 0 faux livreur)
+  // Le restaurateur démarre sur un espace 100 % vierge pour ajouter ses propres plats & photos.
+  const starterCatalog = buildStarterCatalog(restaurantId, 'vide');
+  const catRows = starterCatalog.categories.map((c) => ({
+    id: newUuid(),
+    restaurant_id: restaurantId,
+    name: c.name,
+    emoji: c.emoji,
+    sort_order: c.sortOrder
+  }));
 
   if (catRows.length > 0) {
     const { error } = await supabase.from('categories').insert(catRows);
     reportCloudError('Création catégories initiales', error);
   }
 
-  const dishRows = starterCatalog.menuItems.map((m, idx) => ({
+  // 4 quartiers phares réels (avec coordonnées GPS exactes) selon la ville du restaurant (Dakar, Abidjan ou Conakry)
+  const cityCatalog = getCityCatalog(detectCityKey(params.city));
+  const initialZones = cityCatalog.neighborhoods.slice(0, 4).map((q) => ({
     id: newUuid(),
     restaurant_id: restaurantId,
-    category_id: catIdMap.get(m.categoryId) || catRows[0]?.id || null,
-    name: m.name,
-    description: m.description,
-    price_fcfa: m.priceFcfa,
-    image_url: m.imageUrl,
-    options: m.options,
-    is_available: m.isAvailable,
-    is_popular: m.isPopular,
-    sort_order: idx
-  }));
-
-  if (dishRows.length > 0) {
-    const { error } = await supabase.from('menu_items').insert(dishRows);
-    reportCloudError('Création plats initiaux', error);
-  }
-
-  // 1 seule zone locale propre basée sur la ville réelle du restaurateur (modifiable)
-  const cityLabel = params.city.trim() || 'Centre-ville';
-  const { error: zoneErr } = await supabase.from('delivery_zones').insert({
-    id: newUuid(),
-    restaurant_id: restaurantId,
-    name: cityLabel,
-    max_distance_km: 2.0,
-    eta_minutes: '15–25 min',
-    delivery_fee_fcfa: 500,
-    center_lat: 14.7167,
-    center_lng: -17.4677,
+    name: `${q.name} (${cityCatalog.label})`,
+    max_distance_km: q.defaultKm,
+    eta_minutes: q.defaultEta,
+    delivery_fee_fcfa: q.defaultFeeFcfa,
+    center_lat: q.centerLat,
+    center_lng: q.centerLng,
     is_hot_zone: true,
     is_active: true
-  });
-  reportCloudError('Création zone locale', zoneErr);
+  }));
+  const { error: zoneErr } = await supabase.from('delivery_zones').insert(initialZones);
+  reportCloudError('Création quartiers GPS', zoneErr);
 
   return { ok: true, restaurantId };
 }
@@ -265,6 +244,10 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     waveMerchantPhone: r.wave_merchant_phone || r.whatsapp_phone,
     omMerchantPhone: r.om_merchant_phone || r.whatsapp_phone,
     riderPin: r.rider_pin || '2026',
+    nextTicketNumber:
+      typeof r.next_ticket_number === 'number' && r.next_ticket_number >= 1
+        ? r.next_ticket_number
+        : 1,
     themeMode: (r.theme_mode as ThemeMode) || 'foodi',
     isOpen: Boolean(r.is_open),
     createdAt: r.created_at
@@ -310,7 +293,7 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     name: m.name,
     description: m.description || '',
     priceFcfa: m.price_fcfa,
-    imageUrl: m.image_url || '/images/app-hero-dish.jpg',
+    imageUrl: m.image_url || '',
     options: Array.isArray(m.options) ? (m.options as string[]) : [],
     isAvailable: Boolean(m.is_available),
     isPopular: Boolean(m.is_popular),
@@ -814,6 +797,7 @@ export function syncRestaurantUpdate(restaurantId: string, patch: Partial<Restau
   if (patch.waveMerchantPhone !== undefined) row.wave_merchant_phone = patch.waveMerchantPhone;
   if (patch.omMerchantPhone !== undefined) row.om_merchant_phone = patch.omMerchantPhone;
   if (patch.riderPin !== undefined) row.rider_pin = patch.riderPin;
+  if (patch.nextTicketNumber !== undefined) row.next_ticket_number = patch.nextTicketNumber;
   if (patch.themeMode !== undefined) row.theme_mode = patch.themeMode;
   if (patch.isOpen !== undefined) row.is_open = patch.isOpen;
   if (Object.keys(row).length === 0) return;

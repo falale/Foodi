@@ -1092,7 +1092,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onOpenTicket }) => {
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold">Supprimer le ticket {orderToDelete.orderNumber} ?</h3>
+                <h3 className="text-sm font-extrabold">
+                  Supprimer{' '}
+                  {orderToDelete.orderNumber.toLowerCase().startsWith('ticket')
+                    ? orderToDelete.orderNumber
+                    : `le ticket ${orderToDelete.orderNumber}`}{' '}
+                  ?
+                </h3>
                 <p className="text-[11px] text-[var(--text-muted)]">
                   {orderToDelete.customerName} • {formatFcfa(orderToDelete.totalFcfa)}
                 </p>

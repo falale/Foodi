@@ -131,10 +131,13 @@ export function getServiceModeLabel(mode: ServiceMode): string {
 }
 
 export function buildOrderWhatsAppUrl(order: Order, restaurantName: string, targetPhone: string): string {
+  const ticketLine = order.orderNumber.toLowerCase().startsWith('ticket')
+    ? `*${order.orderNumber}*`
+    : `Ticket : *${order.orderNumber}*`;
   const lines = [
     `🧾 *${restaurantName.toUpperCase()}*`,
     '--------------------------------',
-    `Ticket : *${order.orderNumber}*`,
+    ticketLine,
     `Date : ${formatDateTime(order.createdAt)}`,
     `Mode : *${getServiceModeLabel(order.serviceMode).toUpperCase()}* (${order.tableOrZone})`,
     `Client : ${order.customerName}`,
@@ -150,7 +153,7 @@ export function buildOrderWhatsAppUrl(order: Order, restaurantName: string, targ
     `Paiement : ${getPaymentLabel(order.paymentMethod)} • ${order.paymentStatus === 'paid' ? 'PAYÉ ✓' : 'À régler'}`,
     `Statut : *${getStatusMeta(order.status).label}*`,
     '--------------------------------',
-    'Propulsé par Foodi (0% commission)'
+    'Merci de votre commande'
   ];
   return `https://wa.me/${sanitizePhone(targetPhone)}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

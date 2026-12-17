@@ -28,6 +28,13 @@ import {
 } from '../lib/format';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchRiderPortalCloud, riderUpdateProgressCloud } from '../lib/supabaseSync';
+import {
+  detectCityKey,
+  getCityCatalog,
+  WEST_AFRICA_CITIES,
+  type NeighborhoodPreset,
+  type WestAfricaCityKey
+} from '../lib/cityNeighborhoods';
 import type {
   DeliveryRider,
   DeliveryZone,
@@ -286,19 +293,66 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
   const [focusedGpsOrderId, setFocusedGpsOrderId] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<string>('all');
 
-  // Modale ajout livreur
+  // Modale ajout livreur (avec villes Dakar / Abidjan / Conakry + quartiers GPS précis)
   const [riderModalOpen, setRiderModalOpen] = useState(false);
   const [riderName, setRiderName] = useState('');
-  const [riderPhone, setRiderPhone] = useState('+221 77 ');
+  const [riderCityKey, setRiderCityKey] = useState<WestAfricaCityKey>(() =>
+    detectCityKey(restaurant?.city)
+  );
+  const [riderPhone, setRiderPhone] = useState(() =>
+    getCityCatalog(detectCityKey(restaurant?.city)).phonePrefix
+  );
   const [riderZoneId, setRiderZoneId] = useState('');
+  const [riderPresetName, setRiderPresetName] = useState('');
   const [riderVehicle, setRiderVehicle] = useState<RiderVehicle>('scooter');
 
-  // Modale ajout localité / zone
+  // Modale ajout localité / zone (avec quartiers GPS par ville)
   const [zoneModalOpen, setZoneModalOpen] = useState(false);
+  const [zoneCityKey, setZoneCityKey] = useState<WestAfricaCityKey>(() =>
+    detectCityKey(restaurant?.city)
+  );
   const [zoneName, setZoneName] = useState('');
   const [zoneKm, setZoneKm] = useState('1.8');
   const [zoneEta, setZoneEta] = useState('15–20 min');
   const [zoneFee, setZoneFee] = useState('500');
+  const [zoneCoords, setZoneCoords] = useState<{ lat: number; lng: number } | null>(null);
+
+  const riderCityCatalog = getCityCatalog(riderCityKey);
+  const zoneCityCatalog = getCityCatalog(zoneCityKey);
+
+  const handleSelectRiderCity = (cityKey: WestAfricaCityKey) => {
+    setRiderCityKey(cityKey);
+    const cat = getCityCatalog(cityKey);
+    // Met à jour l'indicatif si l'utilisateur n'a pas encore saisi de numéro complet
+    if (riderPhone.replace(/\D/g, '').length <= 6) {
+      setRiderPhone(cat.phonePrefix);
+    }
+    // Pré-sélectionne le 1er quartier de la ville choisie
+    const firstPreset = cat.neighborhoods[0];
+    if (firstPreset) {
+      setRiderPresetName(firstPreset.name);
+      setRiderZoneId(`preset:${cityKey}:${firstPreset.name}`);
+    }
+  };
+
+  const openRiderModal = () => {
+    const cityKey = detectCityKey(restaurant?.city);
+    const cat = getCityCatalog(cityKey);
+    const firstQ = cat.neighborhoods[0];
+    setRiderCityKey(cityKey);
+    setRiderPhone(cat.phonePrefix);
+    setRiderPresetName(firstQ.name);
+    setRiderZoneId(`preset:${cityKey}:${firstQ.name}`);
+    setRiderModalOpen(true);
+  };
+
+  const applyZonePreset = (preset: NeighborhoodPreset, cityLabel: string) => {
+    setZoneName(`${preset.name} (${cityLabel})`);
+    setZoneKm(String(preset.defaultKm));
+    setZoneEta(preset.defaultEta);
+    setZoneFee(String(preset.defaultFeeFcfa));
+    setZoneCoords({ lat: preset.centerLat, lng: preset.centerLng });
+  };
 
   const activeRider =
     riders.find((r) => r.id === selectedRiderId) ?? riders[0] ?? null;
@@ -398,16 +452,70 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
 
   const handleAddRider = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetZone = riderZoneId || zones[0]?.id;
-    if (!targetZone) return;
+    let finalZoneId = riderZoneId;
+    let finalZoneName: string | undefined;
+
+    // Si l'utilisateur a choisi un quartier GPS (Dakar / Abidjan / Conakry)
+    if (riderZoneId.startsWith('preset:')) {
+      const [, cityKeyRaw, presetName] = riderZoneId.split(':');
+      const cityCat = getCityCatalog((cityKeyRaw as WestAfricaCityKey) || riderCityKey);
+      const preset =
+        cityCat.neighborhoods.find((n) => n.name === presetName) ?? cityCat.neighborhoods[0];
+      if (preset) {
+        const expectedLabel = `${preset.name} (${cityCat.label})`;
+        const existingZone = zones.find(
+          (z) =>
+            z.name.toLowerCase() === expectedLabel.toLowerCase() ||
+            z.name.toLowerCase() === preset.name.toLowerCase()
+        );
+        if (existingZone) {
+          finalZoneId = existingZone.id;
+          finalZoneName = existingZone.name;
+        } else {
+          const created = addDeliveryZone({
+            name: expectedLabel,
+            maxDistanceKm: preset.defaultKm,
+            etaMinutes: preset.defaultEta,
+            deliveryFeeFcfa: preset.defaultFeeFcfa,
+            centerLat: preset.centerLat,
+            centerLng: preset.centerLng
+          });
+          if (!created) return;
+          finalZoneId = created.id;
+          finalZoneName = created.name;
+        }
+      }
+    } else if (!finalZoneId) {
+      const fallbackPreset = riderCityCatalog.neighborhoods[0];
+      const existingFirst = zones[0];
+      if (existingFirst) {
+        finalZoneId = existingFirst.id;
+        finalZoneName = existingFirst.name;
+      } else if (fallbackPreset) {
+        const created = addDeliveryZone({
+          name: `${fallbackPreset.name} (${riderCityCatalog.label})`,
+          maxDistanceKm: fallbackPreset.defaultKm,
+          etaMinutes: fallbackPreset.defaultEta,
+          deliveryFeeFcfa: fallbackPreset.defaultFeeFcfa,
+          centerLat: fallbackPreset.centerLat,
+          centerLng: fallbackPreset.centerLng
+        });
+        if (!created) return;
+        finalZoneId = created.id;
+        finalZoneName = created.name;
+      }
+    }
+
+    if (!finalZoneId) return;
     addDeliveryRider({
       name: riderName,
       phone: riderPhone,
-      zoneId: targetZone,
+      zoneId: finalZoneId,
+      zoneName: finalZoneName,
       vehicle: riderVehicle
     });
     setRiderName('');
-    setRiderPhone('+221 77 ');
+    setRiderPhone(riderCityCatalog.phonePrefix);
     setRiderModalOpen(false);
   };
 
@@ -417,9 +525,12 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
       name: zoneName,
       maxDistanceKm: parseFloat(zoneKm) || 1.8,
       etaMinutes: zoneEta,
-      deliveryFeeFcfa: parseInt(zoneFee, 10) || 500
+      deliveryFeeFcfa: parseInt(zoneFee, 10) || 500,
+      centerLat: zoneCoords?.lat,
+      centerLng: zoneCoords?.lng
     });
     setZoneName('');
+    setZoneCoords(null);
     setZoneModalOpen(false);
   };
 
@@ -801,10 +912,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setRiderZoneId(zones[0]?.id || '');
-                      setRiderModalOpen(true);
-                    }}
+                    onClick={openRiderModal}
                     className="px-3 py-1.5 rounded-full btn-accent text-[11px] font-extrabold inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -820,10 +928,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setRiderZoneId(zones[0]?.id ?? '');
-                          setRiderModalOpen(true);
-                        }}
+                        onClick={openRiderModal}
                         className="btn-accent px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -886,10 +991,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
           {!standaloneRiderMode && (
             <button
               type="button"
-              onClick={() => {
-                setRiderZoneId(zones[0]?.id ?? '');
-                setRiderModalOpen(true);
-              }}
+              onClick={openRiderModal}
               className="btn-accent px-5 py-2.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
@@ -1156,29 +1258,62 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
         </div>
       )}
 
-      {/* MODALE AJOUT LIVREUR */}
+      {/* MODALE AJOUT LIVREUR (100% RESPONSIVE + QUARTIERS GPS DAKAR / ABIDJAN / CONAKRY) */}
       {riderModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
           onClick={() => setRiderModalOpen(false)}
         >
           <form
             onSubmit={handleAddRider}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+            className="w-full max-w-lg bg-white rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Ajouter un livreur local</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold">Ajouter un livreur local</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Choisissez la ville et le quartier précis pour le guidage GPS.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setRiderModalOpen(false)}
-                className="w-8 h-8 rounded-full foodi-soft flex items-center justify-center"
+                className="w-8 h-8 rounded-full foodi-soft flex items-center justify-center shrink-0"
+                aria-label="Fermer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
+              {/* Sélecteur rapide de ville (Dakar / Abidjan / Conakry) */}
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1.5">
+                  Ville d&apos;intervention (GPS précis)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {WEST_AFRICA_CITIES.map((city) => {
+                    const active = riderCityKey === city.key;
+                    return (
+                      <button
+                        key={city.key}
+                        type="button"
+                        onClick={() => handleSelectRiderCity(city.key)}
+                        className={`py-2 px-2 rounded-2xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 transition ${
+                          active
+                            ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm'
+                            : 'foodi-soft border-[var(--app-border)] text-[var(--text-primary)] hover:border-[var(--brand-primary)]'
+                        }`}
+                      >
+                        <span>{city.flag}</span>
+                        <span className="truncate">{city.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                   Nom complet du livreur *
@@ -1188,7 +1323,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                   value={riderName}
                   onChange={(e) => setRiderName(e.target.value)}
                   placeholder="Ex: Ousmane Diop"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none focus:border-[var(--brand-accent)]"
                 />
               </div>
 
@@ -1197,48 +1332,121 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                   Téléphone / WhatsApp *
                 </label>
                 <div className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-[var(--text-muted)]" />
+                  <Phone className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                   <input
                     required
                     value={riderPhone}
                     onChange={(e) => setRiderPhone(e.target.value)}
-                    placeholder="+221 77 123 45 67"
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm"
+                    placeholder={riderCityCatalog.phonePrefix + '123 45 67'}
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none focus:border-[var(--brand-accent)]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
-                    Localité affectée *
+                    Quartier / Localité affectée *
                   </label>
                   <select
-                    value={riderZoneId || zones[0]?.id || ''}
-                    onChange={(e) => setRiderZoneId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm bg-white"
+                    value={
+                      riderZoneId ||
+                      `preset:${riderCityKey}:${riderCityCatalog.neighborhoods[0].name}`
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRiderZoneId(val);
+                      if (val.startsWith('preset:')) {
+                        setRiderPresetName(val.split(':')[2] || '');
+                      } else {
+                        setRiderPresetName('');
+                      }
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm bg-white outline-none focus:border-[var(--brand-accent)]"
                   >
-                    {zones.map((z) => (
-                      <option key={z.id} value={z.id}>
-                        {z.name}
-                      </option>
-                    ))}
+                    <optgroup label={`${riderCityCatalog.flag} Quartiers de ${riderCityCatalog.label} (GPS précis)`}>
+                      {riderCityCatalog.neighborhoods.map((q) => (
+                        <option key={`${riderCityKey}_${q.name}`} value={`preset:${riderCityKey}:${q.name}`}>
+                          {q.name} — {q.sector}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {zones.length > 0 && (
+                      <optgroup label="Mes zones déjà créées">
+                        {zones.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     Véhicule
                   </label>
                   <select
                     value={riderVehicle}
                     onChange={(e) => setRiderVehicle(e.target.value as RiderVehicle)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm bg-white"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm bg-white outline-none focus:border-[var(--brand-accent)]"
                   >
                     <option value="scooter">🛵 Scooter</option>
                     <option value="moto">🏍️ Moto</option>
                     <option value="velo">🚲 Vélo</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Sélection rapide en 1 clic des quartiers de la ville choisie */}
+              <div className="rounded-2xl foodi-soft border border-[var(--app-border)] p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="text-[10.5px] font-extrabold text-[var(--brand-primary)] inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                    <span>
+                      Quartiers {riderCityCatalog.label} ({riderCityCatalog.neighborhoods.length} zones GPS)
+                    </span>
+                  </span>
+                  {(() => {
+                    const activePreset = riderCityCatalog.neighborhoods.find(
+                      (q) =>
+                        riderZoneId === `preset:${riderCityKey}:${q.name}` ||
+                        (!riderZoneId && q.name === riderCityCatalog.neighborhoods[0].name)
+                    );
+                    if (!activePreset) return null;
+                    return (
+                      <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                        GPS {activePreset.centerLat.toFixed(4)}, {activePreset.centerLng.toFixed(4)}
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {riderCityCatalog.neighborhoods.map((q) => {
+                    const presetVal = `preset:${riderCityKey}:${q.name}`;
+                    const selected =
+                      riderZoneId === presetVal ||
+                      (riderPresetName === q.name && riderZoneId.startsWith(`preset:${riderCityKey}:`));
+                    return (
+                      <button
+                        key={q.name}
+                        type="button"
+                        onClick={() => {
+                          setRiderZoneId(presetVal);
+                          setRiderPresetName(q.name);
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                          selected
+                            ? 'bg-[var(--brand-accent)] text-white border-[var(--brand-accent)] shadow-sm'
+                            : 'bg-white border-[var(--app-border)] text-[var(--text-secondary)] hover:border-[var(--brand-primary)]'
+                        }`}
+                      >
+                        {q.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1250,29 +1458,83 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
         </div>
       )}
 
-      {/* MODALE AJOUT LOCALITÉ / ZONE */}
+      {/* MODALE AJOUT LOCALITÉ / ZONE (100% RESPONSIVE + QUARTIERS GPS DAKAR / ABIDJAN / CONAKRY) */}
       {zoneModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
           onClick={() => setZoneModalOpen(false)}
         >
           <form
             onSubmit={handleAddZone}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+            className="w-full max-w-lg bg-white rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Ajouter une localité de livraison</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold">Ajouter une localité de livraison</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Sélectionnez un quartier pré-géolocalisé ou saisissez un quartier personnalisé.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setZoneModalOpen(false)}
-                className="w-8 h-8 rounded-full foodi-soft flex items-center justify-center"
+                className="w-8 h-8 rounded-full foodi-soft flex items-center justify-center shrink-0"
+                aria-label="Fermer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
+              {/* Choix ville Dakar / Abidjan / Conakry */}
+              <div className="grid grid-cols-3 gap-2">
+                {WEST_AFRICA_CITIES.map((city) => {
+                  const active = zoneCityKey === city.key;
+                  return (
+                    <button
+                      key={city.key}
+                      type="button"
+                      onClick={() => setZoneCityKey(city.key)}
+                      className={`py-2 px-2 rounded-2xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 transition ${
+                        active
+                          ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm'
+                          : 'foodi-soft border-[var(--app-border)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span>{city.flag}</span>
+                      <span className="truncate">{city.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quartiers rapides avec coordonnées GPS réelles */}
+              <div className="rounded-2xl foodi-soft border border-[var(--app-border)] p-3 space-y-2">
+                <div className="text-[10.5px] font-extrabold text-[var(--brand-primary)]">
+                  📍 Quartiers {zoneCityCatalog.label} (remplissage GPS 1 clic)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {zoneCityCatalog.neighborhoods.map((q) => {
+                    const isPicked = zoneName === `${q.name} (${zoneCityCatalog.label})`;
+                    return (
+                      <button
+                        key={q.name}
+                        type="button"
+                        onClick={() => applyZonePreset(q, zoneCityCatalog.label)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                          isPicked
+                            ? 'bg-[var(--brand-accent)] text-white border-[var(--brand-accent)]'
+                            : 'bg-white border-[var(--app-border)] text-[var(--text-secondary)] hover:border-[var(--brand-primary)]'
+                        }`}
+                      >
+                        {q.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                   Nom du quartier / localité *
@@ -1281,12 +1543,17 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                   required
                   value={zoneName}
                   onChange={(e) => setZoneName(e.target.value)}
-                  placeholder="Ex: Ngor, Sacré-Cœur, Yoff..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm"
+                  placeholder="Ex: Almadies (Dakar), Cocody (Abidjan), Kipé (Conakry)..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none focus:border-[var(--brand-accent)]"
                 />
+                {zoneCoords && (
+                  <p className="text-[10.5px] text-emerald-700 font-semibold mt-1">
+                    ✓ Coordonnées GPS calibrées : {zoneCoords.lat.toFixed(4)}, {zoneCoords.lng.toFixed(4)}
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     Rayon (km)
@@ -1295,7 +1562,7 @@ export const DeliveryRidersView: React.FC<DeliveryRidersViewProps> = ({
                     type="number"
                     step="0.1"
                     min="0.5"
-                    max="10"
+                    max="15"
                     value={zoneKm}
                     onChange={(e) => setZoneKm(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--app-border-strong)] text-sm"

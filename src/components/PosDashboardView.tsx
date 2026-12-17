@@ -281,11 +281,35 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
             </div>
 
             <div className="md:col-span-5 flex justify-end">
-              <img
-                src={menuItems.find((m) => m.isPopular && m.imageUrl)?.imageUrl || menuItems[0]?.imageUrl || '/images/app-hero-dish.jpg'}
-                alt={menuItems[0]?.name || currentRestaurant.name}
-                className="w-full max-w-[260px] h-40 sm:h-44 object-cover rounded-2xl shadow-lg"
-              />
+              {(() => {
+                const featuredImg =
+                  menuItems.find((m) => m.isPopular && m.imageUrl)?.imageUrl ||
+                  menuItems.find((m) => Boolean(m.imageUrl))?.imageUrl;
+                if (featuredImg) {
+                  return (
+                    <img
+                      src={featuredImg}
+                      alt={currentRestaurant.name}
+                      className="w-full max-w-[260px] h-40 sm:h-44 object-cover rounded-2xl shadow-lg"
+                    />
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('menu')}
+                    className="w-full max-w-[260px] h-40 sm:h-44 rounded-2xl bg-white/85 border-2 border-dashed border-[var(--app-border-strong)] hover:border-[var(--brand-accent)] p-4 flex flex-col items-center justify-center text-center gap-2 transition shadow-sm"
+                  >
+                    <span className="text-3xl">🍽️</span>
+                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                      Votre carte est vierge
+                    </span>
+                    <span className="text-[11px] font-bold text-[var(--brand-accent)]">
+                      + Ajouter votre 1er plat &amp; photo →
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
 
@@ -460,11 +484,18 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                     >
                       <div>
                         <div className="relative rounded-2xl overflow-hidden aspect-[4/3] mb-2.5 bg-[var(--app-surface-soft)]">
-                          <img
-                            src={dish.imageUrl}
-                            alt={dish.name}
-                            className="w-full h-full object-cover"
-                          />
+                          {dish.imageUrl ? (
+                            <img
+                              src={dish.imageUrl}
+                              alt={dish.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-[var(--text-muted)]">
+                              <span className="text-3xl">🍲</span>
+                              <span className="text-[10px] font-bold">Sans photo</span>
+                            </div>
+                          )}
                           {!dish.isAvailable && (
                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                               <span className="px-3 py-1 rounded-full bg-red-600 text-white text-[11px] font-extrabold uppercase">

@@ -116,7 +116,7 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
   const [priceFcfa, setPriceFcfa] = useState('3000');
   const [description, setDescription] = useState('');
   const [optionsText, setOptionsText] = useState('Piment doux, Piment fort, Sans piment');
-  const [imageUrl, setImageUrl] = useState(FOOD_GALLERY[0].url);
+  const [imageUrl, setImageUrl] = useState('');
   const [isPopular, setIsPopular] = useState(true);
 
   // Ajout catégorie inline dans la modale plat
@@ -171,7 +171,7 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
       return next;
     });
     if (imageUrl === url) {
-      setImageUrl(FOOD_GALLERY[0].url);
+      setImageUrl('');
     }
   };
 
@@ -259,7 +259,7 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
     setPriceFcfa('3000');
     setDescription('');
     setOptionsText('Piment doux, Piment fort, Sans piment');
-    setImageUrl(FOOD_GALLERY[0].url);
+    setImageUrl('');
     setIsPopular(true);
     setPhotoError(null);
     setUrlInputOpen(false);
@@ -530,13 +530,19 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
                   className="foodi-card rounded-2xl p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <img
-                      src={dish.imageUrl}
-                      alt={dish.name}
-                      className={`w-14 h-14 rounded-xl object-cover shrink-0 ${
-                        !dish.isAvailable ? 'grayscale opacity-50' : ''
-                      }`}
-                    />
+                    {dish.imageUrl ? (
+                      <img
+                        src={dish.imageUrl}
+                        alt={dish.name}
+                        className={`w-14 h-14 rounded-xl object-cover shrink-0 ${
+                          !dish.isAvailable ? 'grayscale opacity-50' : ''
+                        }`}
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-xl foodi-soft border border-[var(--app-border)] flex items-center justify-center text-xl shrink-0">
+                        🍲
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="text-sm font-extrabold truncate">{dish.name}</div>
                       <div className="text-xs text-[var(--text-secondary)]">
@@ -901,16 +907,25 @@ export const MenuQrView: React.FC<MenuQrViewProps> = ({ onOpenPublicMenu }) => {
 
                 {/* Aperçu actif + Bouton importer / appareil photo */}
                 <div className="rounded-2xl foodi-soft border border-[var(--app-border)] p-3 flex items-center gap-3">
-                  <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-white border border-[var(--app-border-strong)] shrink-0">
-                    <img
-                      src={imageUrl}
-                      alt="Aperçu du plat"
-                      className="w-full h-full object-cover"
-                    />
-                    {isCustomActivePhoto && (
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-bold">
-                        Perso
-                      </span>
+                  <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-white border border-[var(--app-border-strong)] shrink-0 flex items-center justify-center">
+                    {imageUrl ? (
+                      <>
+                        <img
+                          src={imageUrl}
+                          alt="Aperçu du plat"
+                          className="w-full h-full object-cover"
+                        />
+                        {isCustomActivePhoto && (
+                          <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-bold">
+                            Perso
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-[var(--text-muted)] gap-1 p-1 text-center">
+                        <Camera className="w-5 h-5" />
+                        <span className="text-[9px] font-bold leading-tight">Aucune photo</span>
+                      </div>
                     )}
                   </div>
 
