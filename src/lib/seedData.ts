@@ -25,9 +25,11 @@ export const FOODI_PLANS: PlanDefinition[] = [
     orderLimit: 150,
     features: [
       "Jusqu'à 150 commandes / mois",
-      '1 numéro WhatsApp & Menu QR Code',
-      'Encaissement Wave & OM direct (0%)',
-      'Suivi caisse & carnet clients'
+      'Menu digital QR Code + catégories & photos perso',
+      'Caisse rapide POS & rupture de stock en 1 clic',
+      'Encaissement Wave, Orange Money & Espèces (0%)',
+      'Tickets croissants (Ticket N° 1…) & envoi WhatsApp',
+      'Journal de caisse, export CSV & carnet clients Cloud'
     ]
   },
   {
@@ -35,17 +37,20 @@ export const FOODI_PLANS: PlanDefinition[] = [
     name: 'Performance',
     badge: '★ Le Plus Choisi',
     tagline: 'Le moteur complet pour maîtriser les coups de feu du midi et ne jamais couper.',
-    monthlyFcfa: 9000,
-    monthlyOldFcfa: 10000,
-    yearlyFcfa: 7200,
-    yearlyOldFcfa: 8000,
+    monthlyFcfa: 10000,
+    monthlyOldFcfa: 12000,
+    yearlyFcfa: 8000,
+    yearlyOldFcfa: 10000,
     orderLimit: null,
     featured: true,
     features: [
-      'Commandes WhatsApp & QR ILLIMITÉES',
-      'Encaissements Wave & OM 0% commission',
-      'Mode hors-ligne PWA 2G & relais SMS',
-      'Écran Cuisine KDS & tickets imprimables'
+      'Commandes WhatsApp, QR Table & Caisse ILLIMITÉES',
+      'Encaissements Wave & Orange Money à 0% commission',
+      'Écran Cuisine KDS 1-tap, tickets imprimables & suivi client',
+      'Brigade livreurs locaux, quartiers GPS & Portail Livreur (PIN)',
+      "Calendrier d'activité, réservations & commandes traiteur",
+      'Mode hors-ligne PWA 2G (synchronisation auto au retour réseau)',
+      'Sauvegarde Cloud sécurisée temps réel & support WhatsApp'
     ]
   },
   {
@@ -53,16 +58,19 @@ export const FOODI_PLANS: PlanDefinition[] = [
     name: 'Chaîne & Multi-sites',
     badge: 'Multi-cuisines',
     tagline: 'Pour les franchises, groupes de restauration et cuisines multi-zones.',
-    monthlyFcfa: 12000,
+    monthlyFcfa: 13000,
     monthlyOldFcfa: 15000,
-    yearlyFcfa: 9600,
+    yearlyFcfa: 10400,
     yearlyOldFcfa: 12000,
     orderLimit: null,
     features: [
-      "Jusqu'à 5 cuisines / points de vente",
-      'Routage intelligent des livreurs par zone',
-      'Intégration POS & API sur mesure',
-      'Gestionnaire de compte dédié 7j/7'
+      'Tout le plan Performance inclus en illimité',
+      "Jusqu'à 5 cuisines / points de vente isolés",
+      'Radar GPS flotte & routage livreurs multi-zones (Dakar, Abidjan, Conakry)',
+      'Gestion multi-équipes (gérant, caissier, cuisine & livreurs)',
+      'Exports comptables CSV consolidés & analytique multi-sites',
+      'Personnalisation de marque & QR Codes dédiés par site',
+      'Accompagnement VIP & gestionnaire de compte dédié 7j/7'
     ]
   }
 ];

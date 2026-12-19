@@ -503,7 +503,144 @@ a {
   animation: sparkleTwinkle 1.8s ease-in-out 0.65s infinite;
 }
 
+/* ==========================================================================
+   Animations lumineuses autour des cartes d'abonnement (Faisceau rotatif + Aura)
+   ========================================================================== */
+.plan-card-shell {
+  position: relative;
+  border-radius: 1.65rem;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.plan-card-shell:hover {
+  transform: translateY(-5px);
+}
+
+.plan-card-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 1.9rem;
+  filter: blur(16px);
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: 0;
+  animation: planAuraPulse 4.2s ease-in-out infinite alternate;
+}
+
+.plan-tier-solo .plan-card-glow {
+  background: radial-gradient(circle, rgba(46, 64, 54, 0.38) 0%, rgba(78, 107, 90, 0.16) 55%, transparent 78%);
+}
+
+.plan-tier-performance .plan-card-glow {
+  background: radial-gradient(circle, rgba(204, 88, 51, 0.52) 0%, rgba(245, 158, 11, 0.24) 55%, transparent 80%);
+  opacity: 0.62;
+  animation-duration: 3s;
+}
+
+.plan-tier-chaine .plan-card-glow {
+  background: radial-gradient(circle, rgba(201, 168, 76, 0.42) 0%, rgba(46, 64, 54, 0.24) 55%, transparent 78%);
+}
+
+.plan-card-beam {
+  position: relative;
+  border-radius: 1.6rem;
+  padding: 2.5px;
+  overflow: hidden;
+  z-index: 1;
+  height: 100%;
+  background: rgba(46, 64, 54, 0.08);
+}
+
+.plan-card-beam::before {
+  content: '';
+  position: absolute;
+  top: -65%;
+  left: -65%;
+  width: 230%;
+  height: 230%;
+  z-index: 1;
+  animation: planBeamSpin 6.2s linear infinite;
+}
+
+.plan-tier-solo .plan-card-beam::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #2e4036 35deg,
+    #6fa884 75deg,
+    transparent 125deg,
+    transparent 180deg,
+    #2e4036 215deg,
+    #6fa884 255deg,
+    transparent 305deg
+  );
+}
+
+.plan-tier-performance .plan-card-beam::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #cc5833 35deg,
+    #ffb07c 75deg,
+    #cc5833 115deg,
+    transparent 150deg,
+    transparent 180deg,
+    #cc5833 215deg,
+    #ffb07c 255deg,
+    #cc5833 295deg,
+    transparent 335deg
+  );
+  animation-duration: 3.9s;
+}
+
+.plan-tier-chaine .plan-card-beam::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #c9a84c 40deg,
+    #2e4036 85deg,
+    transparent 135deg,
+    transparent 180deg,
+    #c9a84c 220deg,
+    #2e4036 265deg,
+    transparent 315deg
+  );
+  animation-duration: 5.2s;
+}
+
+.plan-card-inner {
+  position: relative;
+  z-index: 2;
+  border-radius: calc(1.6rem - 2.5px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+@keyframes planBeamSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes planAuraPulse {
+  from {
+    opacity: 0.28;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 0.62;
+    transform: scale(1.015);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .plan-card-glow,
+  .plan-card-beam::before,
   .anim-qr-scan,
   .anim-ping-ring,
   .anim-phone-float,

@@ -261,7 +261,7 @@ export const SettingsBillingView: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-1">
           {FOODI_PLANS.map((plan) => {
             const isCurrent = currentSubscription?.plan === plan.id;
             const price = billingCycle === 'monthly' ? plan.monthlyFcfa : plan.yearlyFcfa;
@@ -271,70 +271,80 @@ export const SettingsBillingView: React.FC = () => {
                 billingCycle === 'yearly' ? 'annuel' : 'mensuel'
               }) pour mon restaurant ${currentRestaurant.name}.`
             )}`;
+            const tierClass =
+              plan.id === 'performance'
+                ? 'plan-tier-performance'
+                : plan.id === 'chaine'
+                  ? 'plan-tier-chaine'
+                  : 'plan-tier-solo';
 
             return (
-              <div
-                key={plan.id}
-                className={`rounded-3xl p-5 border flex flex-col justify-between gap-4 ${
-                  plan.featured
-                    ? 'border-[var(--brand-accent)] bg-[var(--brand-hero-from)] shadow-md'
-                    : 'border-[var(--app-border-strong)] bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-                      {plan.badge}
-                    </span>
-                    {isCurrent && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
-                        Actuel
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="text-lg font-extrabold">{plan.name}</h4>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1 mb-4">{plan.tagline}</p>
-
-                  <div className="flex items-baseline gap-2 mb-4">
-                    {oldPrice && (
-                      <span className="text-sm line-through text-[var(--text-muted)]">
-                        {oldPrice.toLocaleString('fr-FR')}
-                      </span>
-                    )}
-                    <span className="text-3xl font-extrabold tabular-nums">
-                      {price.toLocaleString('fr-FR')}
-                    </span>
-                    <span className="text-xs text-[var(--text-muted)]">FCFA / mois</span>
-                  </div>
-
-                  <ul className="space-y-2 text-xs">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-center gap-2">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="space-y-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => selectPlan(plan.id, billingCycle)}
-                    className={`w-full py-2.5 rounded-full text-xs font-extrabold ${
-                      plan.featured ? 'btn-accent' : 'btn-brand'
+              <div key={plan.id} className={`plan-card-shell ${tierClass}`}>
+                <div className="plan-card-glow" aria-hidden="true" />
+                <div className="plan-card-beam">
+                  <div
+                    className={`plan-card-inner p-5 gap-4 ${
+                      plan.featured
+                        ? 'bg-[var(--brand-hero-from)] shadow-md'
+                        : 'bg-white'
                     }`}
                   >
-                    {isCurrent ? 'Formule sélectionnée ✓' : `Choisir ${plan.name}`}
-                  </button>
-                  <a
-                    href={waActivateUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-center text-[11px] font-bold text-[var(--text-secondary)] hover:underline"
-                  >
-                    Activer par Wave / OM sur WhatsApp →
-                  </a>
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                          {plan.badge}
+                        </span>
+                        {isCurrent && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                            Actuel
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="text-lg font-extrabold">{plan.name}</h4>
+                      <p className="text-xs text-[var(--text-secondary)] mt-1 mb-4">{plan.tagline}</p>
+
+                      <div className="flex flex-wrap items-baseline gap-2 mb-4">
+                        {oldPrice && (
+                          <span className="text-sm line-through text-[var(--text-muted)] tabular-nums">
+                            {oldPrice.toLocaleString('fr-FR')}
+                          </span>
+                        )}
+                        <span className="text-3xl font-extrabold tabular-nums">
+                          {price.toLocaleString('fr-FR')}
+                        </span>
+                        <span className="text-xs text-[var(--text-muted)]">FCFA / mois</span>
+                      </div>
+
+                      <ul className="space-y-2 text-xs">
+                        {plan.features.map((f) => (
+                          <li key={f} className="flex items-start gap-2 leading-snug">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2 pt-3 border-t border-[var(--app-border)]">
+                      <button
+                        type="button"
+                        onClick={() => selectPlan(plan.id, billingCycle)}
+                        className={`w-full min-h-[44px] py-2.5 rounded-full text-xs font-extrabold shadow-sm ${
+                          plan.featured ? 'btn-accent' : 'btn-brand'
+                        }`}
+                      >
+                        {isCurrent ? 'Formule sélectionnée ✓' : `Choisir ${plan.name}`}
+                      </button>
+                      <a
+                        href={waActivateUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block text-center text-[11px] font-bold text-[var(--text-secondary)] hover:underline py-1"
+                      >
+                        Activer par Wave / OM sur WhatsApp →
+                      </a>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
