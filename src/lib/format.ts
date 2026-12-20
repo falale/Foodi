@@ -1,4 +1,12 @@
-import type { Order, OrderStatus, PaymentMethod, ServiceMode, Subscription } from '../types/foodi';
+import type {
+  CashClosure,
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  ServiceMode,
+  StaffRole,
+  Subscription
+} from '../types/foodi';
 
 export const OFFICIAL_FOODI_WHATSAPP = '221776347443';
 
@@ -149,6 +157,13 @@ export function buildOrderWhatsAppUrl(order: Order, restaurantName: string, targ
         )}`
     ),
     '--------------------------------',
+    ...(order.discountFcfa && order.discountFcfa > 0
+      ? [
+          `🎟️ Remise${order.promoCode ? ` (${order.promoCode})` : ''} : -${formatFcfa(
+            order.discountFcfa
+          )}`
+        ]
+      : []),
     `*TOTAL NET : ${formatFcfa(order.totalFcfa)}*`,
     `Paiement : ${getPaymentLabel(order.paymentMethod)} • ${order.paymentStatus === 'paid' ? 'PAYÉ ✓' : 'À régler'}`,
     `Statut : *${getStatusMeta(order.status).label}*`,
@@ -156,6 +171,115 @@ export function buildOrderWhatsAppUrl(order: Order, restaurantName: string, targ
     'Merci de votre commande'
   ];
   return `https://wa.me/${sanitizePhone(targetPhone)}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export function getStaffRoleMeta(role: StaffRole): {
+  label: string;
+  emoji: string;
+  badgeClass: string;
+  summary: string;
+} {
+  switch (role) {
+    case 'owner':
+      return {
+        label: 'Propriétaire',
+        emoji: '👑',
+        badgeClass: 'bg-amber-100 text-amber-900',
+        summary: 'Accès total, équipe, abonnement & paramètres'
+      };
+    case 'manager':
+      return {
+        label: 'Gérant',
+        emoji: '🧭',
+        badgeClass: 'bg-emerald-100 text-emerald-800',
+        summary: 'Exploitation complète, caisse, livreurs & invitations'
+      };
+    case 'cashier':
+      return {
+        label: 'Caissier(ère)',
+        emoji: '💳',
+        badgeClass: 'bg-sky-100 text-sky-800',
+        summary: 'Caisse POS, Cuisine KDS, Journal Z, Clients & Menu'
+      };
+    default:
+      return {
+        label: 'Cuisine (KDS)',
+        emoji: '🔥',
+        badgeClass: 'bg-orange-100 text-orange-800',
+        summary: 'Écran Cuisine KDS, ruptures de stock & suivi commandes'
+      };
+  }
+}
+
+export function buildZReportWhatsAppUrl(
+  closure: CashClosure,
+  restaurantName: string,
+  targetPhone: string
+): string {
+  const diffLabel =
+    closure.cashDifferenceFcfa === 0
+      ? '0 FCFA (Caisse juste ✓)'
+      : closure.cashDifferenceFcfa > 0
+        ? `+${formatFcfa(closure.cashDifferenceFcfa)} (Excédent)`
+        : `${formatFcfa(closure.cashDifferenceFcfa)} (Manquant ⚠️)`;
+
+  const lines = [
+    `📊 *RAPPORT Z — CLÔTURE DE CAISSE*`,
+    `*${restaurantName.toUpperCase()}*`,
+    '--------------------------------',
+    `Date : *${closure.closureDate}*`,
+    `Clôturé par : ${closure.closedByName}`,
+    `Tickets valides : *${closure.ordersCount}*${closure.cancelledCount > 0 ? ` (${closure.cancelledCount} annulé(s))` : ''}`,
+    '--------------------------------',
+    `*CHIFFRE D'AFFAIRES NET (0%) : ${formatFcfa(closure.grossRevenueFcfa)}*`,
+    `🌊 Wave : ${formatFcfa(closure.waveTotalFcfa)}`,
+    `🟠 Orange Money : ${formatFcfa(closure.omTotalFcfa)}`,
+    `💵 Espèces (attendu) : ${formatFcfa(closure.expectedCashFcfa)}`,
+    closure.unpaidTotalFcfa > 0 ? `⏳ À encaisser : ${formatFcfa(closure.unpaidTotalFcfa)}` : null,
+    '--------------------------------',
+    `Comptage tiroir espèces : *${formatFcfa(closure.countedCashFcfa)}*`,
+    `Écart de caisse : *${diffLabel}*`,
+    closure.notes ? `Note : ${closure.notes}` : null,
+    '--------------------------------',
+    'Clôture enregistrée sur Foodi Cloud ✓'
+  ].filter((x): x is string => Boolean(x));
+
+  return `https://wa.me/${sanitizePhone(targetPhone)}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export const LOYALTY_REWARD_THRESHOLD = 50; // 50 pts = 25 000 FCFA dépensés (1 pt / 500 F)
+
+export function getCustomerLoyaltyTier(
+  ordersCount: number,
+  totalSpentFcfa: number
+): {
+  id: 'vip' | 'regular' | 'new';
+  label: string;
+  emoji: string;
+  badgeClass: string;
+} {
+  if (ordersCount >= 5 || totalSpentFcfa >= 25000) {
+    return {
+      id: 'vip',
+      label: 'VIP Or',
+      emoji: '👑',
+      badgeClass: 'bg-amber-100 text-amber-900 border border-amber-200'
+    };
+  }
+  if (ordersCount >= 2 || totalSpentFcfa >= 7000) {
+    return {
+      id: 'regular',
+      label: 'Habitué',
+      emoji: '⭐',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+    };
+  }
+  return {
+    id: 'new',
+    label: 'Nouveau',
+    emoji: '🌱',
+    badgeClass: 'bg-stone-100 text-stone-700 border border-stone-200'
+  };
 }
 
 export function exportOrdersToCsv(orders: Order[], restaurantName: string): void {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, MessageCircle, Printer } from 'lucide-react';
+import { BellRing, Clock, MessageCircle, Printer, Volume2, VolumeX } from 'lucide-react';
 import { useFoodi } from '../context/FoodiContext';
 import {
   buildOrderWhatsAppUrl,
@@ -16,7 +16,16 @@ interface KdsKitchenViewProps {
 }
 
 export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) => {
-  const { currentRestaurant, orders, updateOrderStatus, toggleOrderPaid, showToast } = useFoodi();
+  const {
+    currentRestaurant,
+    orders,
+    updateOrderStatus,
+    toggleOrderPaid,
+    kitchenSoundEnabled,
+    toggleKitchenSound,
+    testKitchenSound,
+    showToast
+  } = useFoodi();
   const [filterMode, setFilterMode] = useState<'all' | ServiceMode>('all');
   const [mobileColIdx, setMobileColIdx] = useState<number>(0);
 
@@ -48,24 +57,57 @@ export const KdsKitchenView: React.FC<KdsKitchenViewProps> = ({ onOpenTicket }) 
             Toutes les commandes comptoir, QR Table et WhatsApp arrivent ici en temps réel.
           </p>
         </div>
-        <div className="w-full sm:w-auto flex overflow-x-auto no-scrollbar p-1 rounded-2xl sm:rounded-full foodi-card gap-1">
-          {[
-            { id: 'all', label: 'Toutes' },
-            { id: 'dine_in', label: '🍽️ Sur place' },
-            { id: 'takeaway', label: '🛍️ Emporter' },
-            { id: 'delivery', label: '🛵 Livraison' }
-          ].map((f) => (
+
+        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
+          {/* Contrôle Sonnette KDS (Web Audio hors-ligne) */}
+          <div className="inline-flex items-center gap-1.5">
             <button
-              key={f.id}
               type="button"
-              onClick={() => setFilterMode(f.id as 'all' | ServiceMode)}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-bold transition ${
-                filterMode === f.id ? 'btn-brand' : 'text-[var(--text-secondary)]'
+              onClick={toggleKitchenSound}
+              className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 border transition ${
+                kitchenSoundEnabled
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'foodi-soft border-[var(--app-border-strong)] text-[var(--text-muted)]'
               }`}
+              title="Activer ou couper la sonnette automatique lors d'une nouvelle commande"
             >
-              {f.label}
+              {kitchenSoundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>{kitchenSoundEnabled ? 'Sonnette ON' : 'Muet'}</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={testKitchenSound}
+              className="min-h-[38px] px-3 py-1.5 rounded-full foodi-card text-xs font-bold inline-flex items-center gap-1 hover:border-[var(--brand-primary)] transition"
+              title="Tester la sonnette cuisine et déverrouiller le son sur ce téléphone"
+            >
+              <BellRing className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+              <span>Tester</span>
+            </button>
+          </div>
+
+          <div className="w-full sm:w-auto flex overflow-x-auto no-scrollbar p-1 rounded-2xl sm:rounded-full foodi-card gap-1">
+            {[
+              { id: 'all', label: 'Toutes' },
+              { id: 'dine_in', label: '🍽️ Sur place' },
+              { id: 'takeaway', label: '🛍️ Emporter' },
+              { id: 'delivery', label: '🛵 Livraison' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilterMode(f.id as 'all' | ServiceMode)}
+                className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-bold transition ${
+                  filterMode === f.id ? 'btn-brand' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

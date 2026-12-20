@@ -8,7 +8,8 @@ import {
   MessageCircle,
   Minus,
   Plus,
-  ShoppingBag
+  ShoppingBag,
+  Tag
 } from 'lucide-react';
 import { useFoodi } from '../context/FoodiContext';
 import { LiveGpsMap } from './LiveGpsMap';
@@ -25,7 +26,8 @@ import {
   createPublicOrderCloud,
   fetchPublicMenuCloud,
   fetchPublicOrderTrackingCloud,
-  isUuid
+  isUuid,
+  validatePublicPromoCloud
 } from '../lib/supabaseSync';
 import type {
   Category,
@@ -33,6 +35,7 @@ import type {
   MenuItem,
   Order,
   PaymentMethod,
+  PromoValidationResult,
   Restaurant,
   ServiceMode
 } from '../types/foodi';
@@ -50,7 +53,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
   onBackToApp,
   onOrderCreatedTracking
 }) => {
-  const { getPublicMenuBySlug, createOrder, showToast } = useFoodi();
+  const { getPublicMenuBySlug, createOrder, validatePromoCodeLocal, showToast } = useFoodi();
   const localMenu = getPublicMenuBySlug(slug);
 
   const [cloudData, setCloudData] = useState<{
@@ -98,6 +101,10 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
   );
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('+221 77 ');
+  const [promoDraft, setPromoDraft] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoChecking, setPromoChecking] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('wave');
 
   const activeZone =
@@ -177,11 +184,35 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
     });
   };
 
+  const discountFcfa = appliedPromo?.valid ? appliedPromo.discountFcfa ?? 0 : 0;
+  const finalTotalFcfa = Math.max(0, cartSummary.total - discountFcfa) + deliveryFee;
+
+  const handleApplyPublicPromo = async () => {
+    if (!restaurant || !promoDraft.trim()) return;
+    setPromoError(null);
+    setPromoChecking(true);
+    try {
+      const res = useCloudMenu
+        ? await validatePublicPromoCloud(restaurant.slug, promoDraft, cartSummary.total)
+        : validatePromoCodeLocal(restaurant.id, promoDraft, cartSummary.total);
+
+      if (!res.valid) {
+        setAppliedPromo(null);
+        setPromoError(res.error ?? 'Code promo invalide.');
+        return;
+      }
+      setAppliedPromo(res);
+      showToast(`🎟️ Code ${res.code} appliqué (-${formatShortFcfa(res.discountFcfa ?? 0)}) !`);
+    } finally {
+      setPromoChecking(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingOrder) return;
 
-    // Commande réelle 100 % Full-Stack via RPC sécurisée Supabase (prix recalculés côté serveur)
+    // Commande réelle 100 % Full-Stack via RPC sécurisée Supabase (prix + code promo recalculés côté serveur)
     if (useCloudMenu) {
       setSubmittingOrder(true);
       try {
@@ -196,6 +227,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
           customerName: customerName || 'Client Mobile',
           customerPhone,
           paymentMethod,
+          promoCode: appliedPromo?.valid ? appliedPromo.code : undefined,
           items: cartSummary.items.map((i) => ({
             menuItemId: i.menuItemId,
             quantity: i.quantity,
@@ -208,6 +240,8 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
           return;
         }
         setCart({});
+        setPromoDraft('');
+        setAppliedPromo(null);
         setCheckoutOpen(false);
         showToast(`☁️ Commande ${res.orderNumber ?? ''} envoyée en cuisine !`);
         onOrderCreatedTracking(res.trackingToken);
@@ -230,6 +264,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
       customerPhone,
       paymentMethod,
       markPaid: false,
+      promoCode: appliedPromo?.valid ? appliedPromo.code : undefined,
       items: cartSummary.items.map((i) => ({
         menuItemId: i.menuItemId,
         quantity: i.quantity,
@@ -606,11 +641,59 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
               ))}
             </div>
 
+            {/* Code promo client (vérifié côté serveur) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <div className="flex-1 flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--app-border-strong)] bg-white">
+                  <Tag className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
+                  <input
+                    value={promoDraft}
+                    onChange={(e) => {
+                      setPromoDraft(e.target.value.toUpperCase());
+                      setPromoError(null);
+                    }}
+                    placeholder="Code promo ? (ex: BIENVENUE10)"
+                    className="w-full bg-transparent text-xs font-mono font-bold uppercase outline-none"
+                  />
+                </div>
+                {appliedPromo?.valid ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo(null);
+                      setPromoDraft('');
+                      setPromoError(null);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-extrabold shrink-0"
+                  >
+                    Retirer
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={promoChecking || !promoDraft.trim()}
+                    onClick={() => void handleApplyPublicPromo()}
+                    className="px-3.5 py-2 rounded-xl btn-brand disabled:opacity-40 text-xs font-extrabold shrink-0"
+                  >
+                    {promoChecking ? '...' : 'Appliquer'}
+                  </button>
+                )}
+              </div>
+              {promoError && <p className="text-[11px] font-bold text-red-600">{promoError}</p>}
+              {appliedPromo?.valid && discountFcfa > 0 && (
+                <div className="flex justify-between text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                  <span>🎟️ Remise {appliedPromo.code}</span>
+                  <span className="tabular-nums">-{formatFcfa(discountFcfa)}</span>
+                </div>
+              )}
+            </div>
+
             {deliveryFee > 0 && (
               <div className="flex justify-between text-xs px-1 text-[var(--text-secondary)]">
                 <span>Sous-total plats + livraison locale ({activeZone?.name})</span>
                 <span className="font-bold tabular-nums">
-                  {formatShortFcfa(cartSummary.total)} + {formatShortFcfa(deliveryFee)}
+                  {formatShortFcfa(Math.max(0, cartSummary.total - discountFcfa))} +{' '}
+                  {formatShortFcfa(deliveryFee)}
                 </span>
               </div>
             )}
@@ -624,7 +707,7 @@ export const PublicClientMenu: React.FC<PublicClientMenuProps> = ({
               <span>
                 {submittingOrder
                   ? 'Envoi en cuisine...'
-                  : `Envoyer en cuisine • ${formatFcfa(cartSummary.total + deliveryFee)}`}
+                  : `Envoyer en cuisine • ${formatFcfa(finalTotalFcfa)}`}
               </span>
             </button>
           </form>
@@ -818,6 +901,12 @@ export const PublicOrderTracking: React.FC<{
               <span className="tabular-nums">{formatShortFcfa(it.unitPriceFcfa * it.quantity)}</span>
             </div>
           ))}
+          {order.discountFcfa !== undefined && order.discountFcfa > 0 && (
+            <div className="flex justify-between text-emerald-700 font-bold">
+              <span>🎟️ Remise {order.promoCode ? `(${order.promoCode})` : ''}</span>
+              <span className="tabular-nums">-{formatShortFcfa(order.discountFcfa)}</span>
+            </div>
+          )}
           {order.deliveryFeeFcfa !== undefined && order.deliveryFeeFcfa > 0 && (
             <div className="flex justify-between text-[var(--text-secondary)]">
               <span>Livraison locale ({order.zoneName || order.tableOrZone})</span>

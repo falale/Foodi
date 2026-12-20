@@ -5,10 +5,12 @@ import type {
   BillingCycle,
   CalendarEvent,
   CalendarEventType,
+  CashClosure,
   Category,
   Customer,
   DeliveryRider,
   DeliveryZone,
+  InvitationPreview,
   MenuItem,
   Order,
   OrderItem,
@@ -17,13 +19,19 @@ import type {
   PaymentMethod,
   PaymentStatus,
   PlanId,
+  PromoCode,
+  PromoDiscountType,
+  PromoValidationResult,
   Restaurant,
   RiderStatus,
   RiderVehicle,
   ServiceMode,
+  StaffInvitation,
+  StaffRole,
   StarterTemplate,
   Subscription,
   SubscriptionStatus,
+  TeamMember,
   ThemeMode,
   UserAccount
 } from '../types/foodi';
@@ -55,6 +63,8 @@ export interface CloudWorkspaceBundle {
   deliveryZones: DeliveryZone[];
   deliveryRiders: DeliveryRider[];
   calendarEvents: CalendarEvent[];
+  cashClosures: CashClosure[];
+  promoCodes: PromoCode[];
 }
 
 let cloudErrorHandler: ((msg: string) => void) | null = null;
@@ -160,14 +170,29 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     .from('restaurant_members')
     .select('restaurant_id, role')
     .eq('user_id', authUser.id)
+    .eq('is_active', true)
     .order('created_at', { ascending: true })
     .limit(1);
 
   // Si l'utilisateur vient de confirmer son email (ex. sur un autre navigateur),
-  // provisionne automatiquement son restaurant depuis user_metadata !
+  // accepte automatiquement son invitation d'équipe ou provisionne son restaurant depuis user_metadata !
   if (!memErr && (!memberships || memberships.length === 0)) {
     const meta = (authUser.user_metadata || {}) as Record<string, unknown>;
-    if (typeof meta.restaurant_name === 'string' && meta.restaurant_name.trim().length >= 2) {
+    if (typeof meta.invite_code === 'string' && meta.invite_code.trim().length >= 6) {
+      const { error: accErr } = await supabase.rpc('accept_staff_invitation', {
+        p_invite_code: meta.invite_code.trim()
+      });
+      if (!accErr) {
+        const retry = await supabase
+          .from('restaurant_members')
+          .select('restaurant_id, role')
+          .eq('user_id', authUser.id)
+          .eq('is_active', true)
+          .limit(1);
+        memberships = retry.data;
+        memErr = retry.error;
+      }
+    } else if (typeof meta.restaurant_name === 'string' && meta.restaurant_name.trim().length >= 2) {
       const prov = await provisionRestaurantFromMetadata({
         restaurantName: meta.restaurant_name,
         slug: typeof meta.restaurant_slug === 'string' ? meta.restaurant_slug : 'mon-restaurant',
@@ -188,6 +213,7 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
           .from('restaurant_members')
           .select('restaurant_id, role')
           .eq('user_id', authUser.id)
+          .eq('is_active', true)
           .limit(1);
         memberships = retry.data;
         memErr = retry.error;
@@ -209,7 +235,9 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     customersRes,
     zonesRes,
     ridersRes,
-    eventsRes
+    eventsRes,
+    closuresRes,
+    promosRes
   ] = await Promise.all([
     supabase.from('restaurants').select('*').eq('id', restaurantId).single(),
     supabase.from('subscriptions').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
@@ -227,7 +255,18 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
       .order('total_spent_fcfa', { ascending: false }),
     supabase.from('delivery_zones').select('*').eq('restaurant_id', restaurantId),
     supabase.from('delivery_riders').select('*').eq('restaurant_id', restaurantId),
-    supabase.from('calendar_events').select('*').eq('restaurant_id', restaurantId).order('event_date')
+    supabase.from('calendar_events').select('*').eq('restaurant_id', restaurantId).order('event_date'),
+    supabase
+      .from('cash_closures')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .order('closure_date', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('promo_codes')
+      .select('*')
+      .eq('restaurant_id', restaurantId)
+      .order('created_at', { ascending: false })
   ]);
 
   if (restoRes.error || !restoRes.data) return null;
@@ -357,6 +396,8 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
       paymentStatus: (o.payment_status as PaymentStatus) || 'pending',
       status: (o.status as OrderStatus) || 'pending',
       totalFcfa: o.total_fcfa ?? 0,
+      promoCode: o.promo_code || undefined,
+      discountFcfa: o.discount_fcfa ?? 0,
       zoneId: o.zone_id || undefined,
       zoneName: o.zone_name || (o.zone_id ? zoneNameById.get(o.zone_id) : undefined),
       riderId: o.rider_id || undefined,
@@ -381,6 +422,9 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     ordersCount: c.orders_count ?? 1,
     totalSpentFcfa: c.total_spent_fcfa ?? 0,
     preferredPayment: (c.preferred_payment as PaymentMethod) || 'wave',
+    loyaltyPoints: c.loyalty_points ?? Math.max(0, Math.floor((c.total_spent_fcfa ?? 0) / 500)),
+    loyaltyRewardsClaimed: c.loyalty_rewards_claimed ?? 0,
+    lastRelanceAt: c.last_relance_at || undefined,
     lastOrderAt: c.last_order_at
   }));
 
@@ -399,6 +443,40 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     createdAt: e.created_at
   }));
 
+  const cashClosures: CashClosure[] = (closuresRes.data || []).map((cc) => ({
+    id: cc.id,
+    restaurantId: cc.restaurant_id,
+    closureDate: cc.closure_date,
+    closedByName: cc.closed_by_name || 'Gérant',
+    ordersCount: cc.orders_count ?? 0,
+    cancelledCount: cc.cancelled_count ?? 0,
+    grossRevenueFcfa: cc.gross_revenue_fcfa ?? 0,
+    waveTotalFcfa: cc.wave_total_fcfa ?? 0,
+    omTotalFcfa: cc.om_total_fcfa ?? 0,
+    cashTotalFcfa: cc.cash_total_fcfa ?? 0,
+    unpaidTotalFcfa: cc.unpaid_total_fcfa ?? 0,
+    expectedCashFcfa: cc.expected_cash_fcfa ?? 0,
+    countedCashFcfa: cc.counted_cash_fcfa ?? 0,
+    cashDifferenceFcfa: cc.cash_difference_fcfa ?? 0,
+    notes: cc.notes || '',
+    createdAt: cc.created_at
+  }));
+
+  const promoCodes: PromoCode[] = (promosRes.data || []).map((p) => ({
+    id: p.id,
+    restaurantId: p.restaurant_id,
+    code: p.code,
+    label: p.label || '',
+    discountType: (p.discount_type as PromoDiscountType) || 'percent',
+    discountValue: p.discount_value ?? 10,
+    minOrderFcfa: p.min_order_fcfa ?? 0,
+    maxUses: p.max_uses ?? null,
+    usesCount: p.uses_count ?? 0,
+    isActive: Boolean(p.is_active),
+    expiresAt: p.expires_at ?? null,
+    createdAt: p.created_at
+  }));
+
   return {
     user,
     restaurant,
@@ -409,7 +487,9 @@ async function fetchCloudWorkspaceInternal(): Promise<CloudWorkspaceBundle | nul
     customers,
     deliveryZones,
     deliveryRiders,
-    calendarEvents
+    calendarEvents,
+    cashClosures,
+    promoCodes
   };
 }
 
@@ -613,6 +693,8 @@ export function syncOrderInsert(order: Order, customer?: Customer | null) {
       payment_status: order.paymentStatus,
       status: order.status,
       total_fcfa: order.totalFcfa,
+      promo_code: order.promoCode || null,
+      discount_fcfa: order.discountFcfa ?? 0,
       zone_id: isUuid(order.zoneId) ? order.zoneId : null,
       zone_name: order.zoneName || null,
       rider_id: isUuid(order.riderId) ? order.riderId : null,
@@ -652,6 +734,8 @@ export function syncOrderInsert(order: Order, customer?: Customer | null) {
           orders_count: customer.ordersCount,
           total_spent_fcfa: customer.totalSpentFcfa,
           preferred_payment: customer.preferredPayment,
+          loyalty_points: customer.loyaltyPoints ?? 0,
+          loyalty_rewards_claimed: customer.loyaltyRewardsClaimed ?? 0,
           last_order_at: customer.lastOrderAt
         },
         { onConflict: 'restaurant_id,phone' }
@@ -930,7 +1014,9 @@ export function subscribeRestaurantRealtime(
     'customers',
     'delivery_zones',
     'delivery_riders',
-    'calendar_events'
+    'calendar_events',
+    'cash_closures',
+    'promo_codes'
   ];
 
   let channel = client.channel(`foodi-rt-${restaurantId}`);
@@ -988,17 +1074,20 @@ export async function createPublicOrderCloud(params: {
   customerPhone: string;
   paymentMethod: PaymentMethod;
   notes?: string;
+  promoCode?: string;
   items: Array<{ menuItemId: string; quantity: number; selectedOption: string }>;
 }): Promise<{
   ok: boolean;
   trackingToken?: string;
   orderNumber?: string;
   totalFcfa?: number;
+  discountFcfa?: number;
+  promoCode?: string | null;
   error?: string;
 }> {
   if (!supabase) return { ok: false, error: 'Supabase non configuré' };
 
-  const { data, error } = await supabase.rpc('create_public_order', {
+  const { data, error } = await supabase.rpc('create_public_order_with_promo', {
     p_slug: params.slug,
     p_service_mode: params.serviceMode,
     p_table_or_zone: params.tableOrZone,
@@ -1011,7 +1100,8 @@ export async function createPublicOrderCloud(params: {
       selected_option: i.selectedOption
     })),
     p_zone_id: isUuid(params.zoneId) ? params.zoneId : null,
-    p_notes: params.notes || ''
+    p_notes: params.notes || '',
+    p_promo_code: params.promoCode?.trim() ? params.promoCode.trim().toUpperCase() : null
   });
 
   if (error || !data) {
@@ -1022,12 +1112,119 @@ export async function createPublicOrderCloud(params: {
     tracking_token?: string;
     order_number?: string;
     total_fcfa?: number;
+    discount_fcfa?: number;
+    promo_code?: string | null;
   };
   return {
     ok: true,
     trackingToken: res.tracking_token,
     orderNumber: res.order_number,
-    totalFcfa: res.total_fcfa
+    totalFcfa: res.total_fcfa,
+    discountFcfa: res.discount_fcfa,
+    promoCode: res.promo_code
+  };
+}
+
+export async function validatePublicPromoCloud(
+  slug: string,
+  code: string,
+  subtotalFcfa: number
+): Promise<PromoValidationResult> {
+  if (!supabase) return { valid: false, error: 'Supabase non configuré.' };
+  const { data, error } = await supabase.rpc('validate_public_promo_code', {
+    p_slug: slug,
+    p_code: code.trim().toUpperCase(),
+    p_subtotal_fcfa: Math.max(0, Math.round(subtotalFcfa))
+  });
+  if (error || !data) {
+    return { valid: false, error: error?.message || 'Impossible de vérifier ce code.' };
+  }
+  return data as PromoValidationResult;
+}
+
+// ============================================================================
+// CODES PROMO & FIDÉLITÉ CLIENTS (SYNCHRO SUPABASE)
+// ============================================================================
+
+export function syncPromoCodeInsert(promo: PromoCode) {
+  if (!supabase || !isUuid(promo.restaurantId) || !isUuid(promo.id)) return;
+  void supabase
+    .from('promo_codes')
+    .insert({
+      id: promo.id,
+      restaurant_id: promo.restaurantId,
+      code: promo.code,
+      label: promo.label,
+      discount_type: promo.discountType,
+      discount_value: promo.discountValue,
+      min_order_fcfa: promo.minOrderFcfa,
+      max_uses: promo.maxUses ?? null,
+      uses_count: promo.usesCount,
+      is_active: promo.isActive,
+      expires_at: promo.expiresAt ?? null
+    })
+    .then(({ error }) => reportCloudError('Création code promo', error));
+}
+
+export function syncPromoCodeUpdate(
+  restaurantId: string,
+  promoId: string,
+  patch: Partial<{ isActive: boolean; usesCount: number }>
+) {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(promoId)) return;
+  const row: Record<string, unknown> = {};
+  if (patch.isActive !== undefined) row.is_active = patch.isActive;
+  if (patch.usesCount !== undefined) row.uses_count = patch.usesCount;
+  if (Object.keys(row).length === 0) return;
+  void supabase
+    .from('promo_codes')
+    .update(row)
+    .eq('id', promoId)
+    .eq('restaurant_id', restaurantId)
+    .then(({ error }) => reportCloudError('Mise à jour code promo', error));
+}
+
+export function syncPromoCodeDelete(restaurantId: string, promoId: string) {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(promoId)) return;
+  void supabase
+    .from('promo_codes')
+    .delete()
+    .eq('id', promoId)
+    .eq('restaurant_id', restaurantId)
+    .then(({ error }) => reportCloudError('Suppression code promo', error));
+}
+
+export function syncCustomerRelance(restaurantId: string, customerId: string, iso: string) {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(customerId)) return;
+  void supabase
+    .from('customers')
+    .update({ last_relance_at: iso })
+    .eq('id', customerId)
+    .eq('restaurant_id', restaurantId)
+    .then(({ error }) => reportCloudError('Horodatage relance client', error));
+}
+
+export async function redeemCustomerLoyaltyCloud(
+  restaurantId: string,
+  customerId: string,
+  pointsCost: number
+): Promise<{ ok: boolean; loyaltyPoints?: number; loyaltyRewardsClaimed?: number; error?: string }> {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(customerId)) {
+    return { ok: false, error: 'Mode local actif.' };
+  }
+  const { data, error } = await supabase.rpc('redeem_customer_loyalty_reward', {
+    p_restaurant_id: restaurantId,
+    p_customer_id: customerId,
+    p_points_cost: pointsCost
+  });
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Impossible de valider la récompense.' };
+  }
+  const parsed = data as { loyaltyPoints?: number; loyaltyRewardsClaimed?: number };
+  return {
+    ok: true,
+    loyaltyPoints: parsed.loyaltyPoints,
+    loyaltyRewardsClaimed: parsed.loyaltyRewardsClaimed
   };
 }
 
@@ -1106,4 +1303,244 @@ export async function riderUpdateProgressCloud(params: {
     p_rider_status: params.riderStatus ?? null
   });
   return !error;
+}
+
+// ============================================================================
+// CLÔTURE DE CAISSE JOURNALIÈRE (RAPPORT Z) + GESTION D'ÉQUIPE & RÔLES (RBAC)
+// ============================================================================
+
+export function syncCashClosureInsert(closure: CashClosure) {
+  if (!supabase || !isUuid(closure.restaurantId) || !isUuid(closure.id)) return;
+  void supabase
+    .from('cash_closures')
+    .insert({
+      id: closure.id,
+      restaurant_id: closure.restaurantId,
+      closure_date: closure.closureDate,
+      closed_by_name: closure.closedByName,
+      orders_count: closure.ordersCount,
+      cancelled_count: closure.cancelledCount,
+      gross_revenue_fcfa: closure.grossRevenueFcfa,
+      wave_total_fcfa: closure.waveTotalFcfa,
+      om_total_fcfa: closure.omTotalFcfa,
+      cash_total_fcfa: closure.cashTotalFcfa,
+      unpaid_total_fcfa: closure.unpaidTotalFcfa,
+      expected_cash_fcfa: closure.expectedCashFcfa,
+      counted_cash_fcfa: closure.countedCashFcfa,
+      cash_difference_fcfa: closure.cashDifferenceFcfa,
+      notes: closure.notes || ''
+    })
+    .then(({ error }) => reportCloudError('Clôture de caisse Z', error));
+}
+
+export async function fetchRestaurantTeamCloud(restaurantId: string): Promise<{
+  ok: boolean;
+  callerRole?: StaffRole;
+  members: TeamMember[];
+  invitations: StaffInvitation[];
+  error?: string;
+}> {
+  if (!supabase || !isUuid(restaurantId)) {
+    return { ok: false, members: [], invitations: [], error: 'Mode local actif.' };
+  }
+  const { data, error } = await supabase.rpc('get_restaurant_team', {
+    p_restaurant_id: restaurantId
+  });
+  if (error || !data) {
+    return {
+      ok: false,
+      members: [],
+      invitations: [],
+      error: error?.message || "Impossible de charger l'équipe."
+    };
+  }
+  const parsed = data as {
+    callerRole?: StaffRole;
+    members?: TeamMember[];
+    invitations?: StaffInvitation[];
+  };
+  return {
+    ok: true,
+    callerRole: parsed.callerRole,
+    members: Array.isArray(parsed.members) ? parsed.members : [],
+    invitations: Array.isArray(parsed.invitations) ? parsed.invitations : []
+  };
+}
+
+function generateInviteCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const part = (len: number) =>
+    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  return `FD-${part(4)}-${part(4)}`;
+}
+
+export async function createStaffInvitationCloud(params: {
+  restaurantId: string;
+  fullName: string;
+  email: string;
+  role: Exclude<StaffRole, 'owner'>;
+}): Promise<{ ok: boolean; invitation?: StaffInvitation; error?: string }> {
+  if (!supabase || !isUuid(params.restaurantId)) {
+    return { ok: false, error: 'Disponible uniquement avec un compte Cloud Supabase.' };
+  }
+  const cleanEmail = params.email.trim().toLowerCase();
+  const cleanName = params.fullName.trim();
+  if (cleanName.length < 2 || !cleanEmail.includes('@')) {
+    return { ok: false, error: 'Nom et email valide requis.' };
+  }
+  const inviteCode = generateInviteCode();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+
+  const { data, error } = await supabase
+    .from('staff_invitations')
+    .insert({
+      restaurant_id: params.restaurantId,
+      email: cleanEmail,
+      full_name: cleanName,
+      role: params.role,
+      invite_code: inviteCode,
+      status: 'pending',
+      invited_by: user?.id ?? null
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || "Impossible de créer l'invitation." };
+  }
+
+  return {
+    ok: true,
+    invitation: {
+      id: data.id,
+      restaurantId: data.restaurant_id,
+      email: data.email,
+      fullName: data.full_name,
+      role: data.role as Exclude<StaffRole, 'owner'>,
+      inviteCode: data.invite_code,
+      status: data.status,
+      createdAt: data.created_at,
+      acceptedAt: data.accepted_at
+    }
+  };
+}
+
+export async function revokeStaffInvitationCloud(
+  restaurantId: string,
+  invitationId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(invitationId)) {
+    return { ok: false, error: 'Action indisponible.' };
+  }
+  const { error } = await supabase
+    .from('staff_invitations')
+    .update({ status: 'revoked' })
+    .eq('id', invitationId)
+    .eq('restaurant_id', restaurantId);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function updateTeamMemberRoleCloud(
+  restaurantId: string,
+  memberId: string,
+  newRole: Exclude<StaffRole, 'owner'>
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(memberId)) {
+    return { ok: false, error: 'Action indisponible.' };
+  }
+  const { error } = await supabase.rpc('update_team_member_role', {
+    p_restaurant_id: restaurantId,
+    p_member_id: memberId,
+    p_new_role: newRole
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function removeTeamMemberCloud(
+  restaurantId: string,
+  memberId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(restaurantId) || !isUuid(memberId)) {
+    return { ok: false, error: 'Action indisponible.' };
+  }
+  const { error } = await supabase.rpc('remove_team_member', {
+    p_restaurant_id: restaurantId,
+    p_member_id: memberId
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function fetchInvitationPreviewCloud(
+  inviteCode: string
+): Promise<InvitationPreview | null> {
+  if (!supabase) return null;
+  const clean = inviteCode.trim().toUpperCase();
+  if (clean.length < 6) return null;
+  const { data, error } = await supabase.rpc('get_invitation_preview', {
+    p_invite_code: clean
+  });
+  if (error || !data) return null;
+  return data as InvitationPreview;
+}
+
+export async function joinRestaurantWithInviteCloud(params: {
+  inviteCode: string;
+  fullName: string;
+  email: string;
+  password: string;
+  hasExistingAccount?: boolean;
+}): Promise<{ ok: boolean; bundle?: CloudWorkspaceBundle; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase non configuré.' };
+  const cleanCode = params.inviteCode.trim().toUpperCase();
+  const cleanEmail = params.email.trim().toLowerCase();
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+
+  if (params.hasExistingAccount) {
+    const { error: signInErr } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password: params.password
+    });
+    if (signInErr) return { ok: false, error: signInErr.message };
+  } else {
+    const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: params.password,
+      options: {
+        emailRedirectTo: redirectTo,
+        data: {
+          full_name: params.fullName.trim() || 'Membre Équipe',
+          invite_code: cleanCode
+        }
+      }
+    });
+    if (signUpErr) {
+      return { ok: false, error: signUpErr.message };
+    }
+    if (!signUpData.session) {
+      return {
+        ok: false,
+        error:
+          'Compte créé ! Vérifiez votre boîte email pour confirmer votre adresse, puis reconnectez-vous pour rejoindre automatiquement le restaurant.'
+      };
+    }
+  }
+
+  const { error: acceptErr } = await supabase.rpc('accept_staff_invitation', {
+    p_invite_code: cleanCode
+  });
+  if (acceptErr) {
+    return { ok: false, error: acceptErr.message };
+  }
+
+  const bundle = await fetchCloudWorkspaceForCurrentSession();
+  if (!bundle) {
+    return { ok: false, error: "Invitation acceptée, mais impossible de charger l'espace restaurant." };
+  }
+  return { ok: true, bundle };
 }

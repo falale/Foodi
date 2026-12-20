@@ -14,6 +14,81 @@ export type StarterTemplate = 'africain' | 'dibiterie' | 'fastfood' | 'vide';
 export type RiderVehicle = 'moto' | 'scooter' | 'velo';
 export type RiderStatus = 'available' | 'busy' | 'offline';
 export type CalendarEventType = 'reservation' | 'catering' | 'supply' | 'promo';
+export type StaffRole = 'owner' | 'manager' | 'cashier' | 'kitchen';
+export type PromoDiscountType = 'percent' | 'fixed_fcfa';
+
+export interface PromoCode {
+  id: string;
+  restaurantId: string;
+  code: string;
+  label: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minOrderFcfa: number;
+  maxUses?: number | null;
+  usesCount: number;
+  isActive: boolean;
+  expiresAt?: string | null;
+  createdAt: string;
+}
+
+export interface PromoValidationResult {
+  valid: boolean;
+  code?: string;
+  label?: string;
+  discountType?: PromoDiscountType;
+  discountValue?: number;
+  discountFcfa?: number;
+  error?: string;
+}
+
+export interface CashClosure {
+  id: string;
+  restaurantId: string;
+  closureDate: string; // YYYY-MM-DD
+  closedByName: string;
+  ordersCount: number;
+  cancelledCount: number;
+  grossRevenueFcfa: number;
+  waveTotalFcfa: number;
+  omTotalFcfa: number;
+  cashTotalFcfa: number;
+  unpaidTotalFcfa: number;
+  expectedCashFcfa: number;
+  countedCashFcfa: number;
+  cashDifferenceFcfa: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface TeamMember {
+  id: string;
+  userId: string;
+  role: StaffRole;
+  email: string;
+  fullName: string;
+  createdAt: string;
+}
+
+export interface StaffInvitation {
+  id: string;
+  restaurantId: string;
+  email: string;
+  fullName: string;
+  role: Exclude<StaffRole, 'owner'>;
+  inviteCode: string;
+  status: 'pending' | 'accepted' | 'revoked';
+  createdAt: string;
+  acceptedAt?: string | null;
+}
+
+export interface InvitationPreview {
+  restaurantName: string;
+  restaurantCity: string;
+  role: Exclude<StaffRole, 'owner'>;
+  invitedName: string;
+  invitedEmail: string;
+}
 
 export interface CalendarEvent {
   id: string;
@@ -147,6 +222,8 @@ export interface Order {
   paymentStatus: PaymentStatus;
   status: OrderStatus;
   totalFcfa: number;
+  promoCode?: string;
+  discountFcfa?: number;
   zoneId?: string;
   zoneName?: string;
   riderId?: string;
@@ -171,6 +248,9 @@ export interface Customer {
   ordersCount: number;
   totalSpentFcfa: number;
   preferredPayment: PaymentMethod;
+  loyaltyPoints?: number;
+  loyaltyRewardsClaimed?: number;
+  lastRelanceAt?: string;
   lastOrderAt: string;
 }
 
@@ -196,6 +276,8 @@ export interface FoodiDatabase {
   deliveryZones: DeliveryZone[];
   deliveryRiders: DeliveryRider[];
   calendarEvents?: CalendarEvent[];
+  cashClosures?: CashClosure[];
+  promoCodes?: PromoCode[];
   orderSeq: number;
 }
 

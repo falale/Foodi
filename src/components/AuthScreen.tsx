@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, HelpCircle, QrCode, Sparkles, Zap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, HelpCircle, QrCode, Sparkles, Users, Zap } from 'lucide-react';
 import { FoodiLogo } from './FoodiLogo';
 import { HelpFaqView } from './HelpFaqView';
 import {
@@ -13,20 +13,70 @@ import {
   TenantShieldAnimatedIcon
 } from './AnimatedFeatureIcons';
 import { useFoodi } from '../context/FoodiContext';
-import type { StarterTemplate } from '../types/foodi';
+import { getStaffRoleMeta } from '../lib/format';
+import { fetchInvitationPreviewCloud } from '../lib/supabaseSync';
+import type { InvitationPreview, StarterTemplate } from '../types/foodi';
 
 interface AuthScreenProps {
   onOpenPublicDemo: () => void;
 }
 
+function extractInviteCodeFromHash(): string {
+  if (typeof window === 'undefined') return '';
+  const hash = window.location.hash || '';
+  const qIdx = hash.indexOf('?');
+  if (qIdx < 0) return '';
+  const params = new URLSearchParams(hash.slice(qIdx + 1));
+  return (params.get('code') || '').trim().toUpperCase();
+}
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
-  const { login, loginDemo, registerRestaurant, supabaseReady } = useFoodi();
-  const [mode, setMode] = useState<'register' | 'login'>(() =>
-    typeof window !== 'undefined' && window.location.hash.includes('/login') ? 'login' : 'register'
-  );
+  const { login, loginDemo, registerRestaurant, joinWithInviteCode, supabaseReady } = useFoodi();
+  const initialInviteCode = extractInviteCodeFromHash();
+  const [mode, setMode] = useState<'register' | 'login' | 'join'>(() => {
+    if (typeof window === 'undefined') return 'register';
+    if (initialInviteCode || window.location.hash.includes('/rejoindre')) return 'join';
+    if (window.location.hash.includes('/login')) return 'login';
+    return 'register';
+  });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
+
+  // Formulaire Rejoindre une équipe (Code d'invitation)
+  const [inviteCode, setInviteCode] = useState<string>(initialInviteCode);
+  const [invitePreview, setInvitePreview] = useState<InvitationPreview | null>(null);
+  const [inviteChecking, setInviteChecking] = useState<boolean>(false);
+  const [joinName, setJoinName] = useState('');
+  const [joinEmail, setJoinEmail] = useState('');
+  const [joinPassword, setJoinPassword] = useState('');
+  const [joinExistingAccount, setJoinExistingAccount] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'join') return;
+    const clean = inviteCode.trim().toUpperCase();
+    if (clean.length < 6) {
+      setInvitePreview(null);
+      return;
+    }
+    let cancelled = false;
+    setInviteChecking(true);
+    const timer = window.setTimeout(() => {
+      void fetchInvitationPreviewCloud(clean).then((prev) => {
+        if (cancelled) return;
+        setInvitePreview(prev);
+        if (prev) {
+          if (!joinName) setJoinName(prev.invitedName);
+          if (!joinEmail) setJoinEmail(prev.invitedEmail);
+        }
+        setInviteChecking(false);
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mode, inviteCode]);
 
   // Formulaire Connexion (vide par défaut pour les vrais comptes SaaS Supabase)
   const [loginEmail, setLoginEmail] = useState('');
@@ -49,6 +99,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
     try {
       const res = await login(loginEmail, loginPassword);
       if (!res.ok) setError(res.error ?? 'Erreur de connexion');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleJoinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await joinWithInviteCode({
+        inviteCode,
+        fullName: joinName,
+        email: joinEmail,
+        password: joinPassword,
+        hasExistingAccount: joinExistingAccount
+      });
+      if (!res.ok) setError(res.error ?? "Impossible de rejoindre l'équipe");
     } finally {
       setSubmitting(false);
     }
@@ -340,18 +408,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
           {/* Carte Formulaire Épurée en Verre Blanc sur le Fond Coloré */}
           <div className="relative z-10 flex-1 bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-white shadow-[0_18px_45px_-22px_rgba(124,45,18,0.28)] flex flex-col justify-center">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <div className="grid grid-cols-2 sm:inline-flex p-1 rounded-2xl sm:rounded-full bg-[#F7F1E7] border border-[#CC5833]/15 w-full sm:w-auto gap-1">
+              <div className="grid grid-cols-3 sm:inline-flex p-1 rounded-2xl sm:rounded-full bg-[#F7F1E7] border border-[#CC5833]/15 w-full sm:w-auto gap-1">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('register');
                     setError(null);
                   }}
-                  className={`px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold transition text-center ${
+                  className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold transition text-center ${
                     mode === 'register' ? 'btn-brand shadow-sm' : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Créer mon resto (14j)
+                  Créer resto
                 </button>
                 <button
                   type="button"
@@ -359,11 +427,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
                     setMode('login');
                     setError(null);
                   }}
-                  className={`px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold transition text-center ${
+                  className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold transition text-center ${
                     mode === 'login' ? 'btn-brand shadow-sm' : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Se connecter
+                  Connexion
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('join');
+                    setError(null);
+                  }}
+                  className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold transition text-center inline-flex items-center justify-center gap-1 ${
+                    mode === 'join' ? 'btn-accent shadow-sm' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <Users className="w-3 h-3 hidden sm:inline" />
+                  <span>Équipe</span>
                 </button>
               </div>
 
@@ -548,6 +629,113 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenPublicDemo }) => {
                     </div>
                   )}
                 </div>
+              </form>
+            ) : mode === 'join' ? (
+              <form onSubmit={handleJoinSubmit} className="space-y-3.5">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
+                    Rejoindre l&apos;équipe d&apos;un restaurant
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    Saisissez le code d&apos;invitation envoyé par votre gérant (Caissier, Cuisine ou Gérant).
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                    Code d&apos;invitation *
+                  </label>
+                  <input
+                    required
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                    placeholder="Ex: FD-7K3M-9P2A"
+                    className="auth-input w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm font-mono font-extrabold tracking-wider uppercase outline-none"
+                  />
+                  {inviteChecking && (
+                    <div className="text-[11px] text-[var(--text-muted)] mt-1">
+                      Vérification du code...
+                    </div>
+                  )}
+                  {!inviteChecking && invitePreview && (
+                    <div className="mt-2 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-0.5">
+                      <div className="font-extrabold">
+                        ✓ Invitation valide : {invitePreview.restaurantName} ({invitePreview.restaurantCity})
+                      </div>
+                      <div>
+                        Poste attribué :{' '}
+                        <strong>
+                          {getStaffRoleMeta(invitePreview.role).emoji}{' '}
+                          {getStaffRoleMeta(invitePreview.role).label}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {!joinExistingAccount && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                      Votre prénom &amp; nom *
+                    </label>
+                    <input
+                      required
+                      value={joinName}
+                      onChange={(e) => setJoinName(e.target.value)}
+                      placeholder="Ex: Awa Ndiaye"
+                      className="auth-input w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                      Email *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={joinEmail}
+                      onChange={(e) => setJoinEmail(e.target.value)}
+                      placeholder="votre@email.com"
+                      className="auth-input w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                      Mot de passe *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={joinPassword}
+                      onChange={(e) => setJoinPassword(e.target.value)}
+                      placeholder="Min. 6 caractères"
+                      className="auth-input w-full px-3.5 py-2.5 rounded-xl border border-[var(--app-border-strong)] text-sm outline-none"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={joinExistingAccount}
+                    onChange={(e) => setJoinExistingAccount(e.target.checked)}
+                  />
+                  <span>J&apos;ai déjà un compte Foodi (connexion directe)</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3.5 rounded-full btn-accent font-extrabold text-sm shadow-lg disabled:opacity-60"
+                >
+                  {submitting
+                    ? 'Activation de votre accès...'
+                    : "Rejoindre l'équipe du restaurant →"}
+                </button>
               </form>
             ) : (
               <form onSubmit={handleLoginSubmit} className="space-y-4">

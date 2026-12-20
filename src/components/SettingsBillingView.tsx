@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Database, Sparkles, Wifi, WifiOff } from 'lucide-react';
 import { useFoodi } from '../context/FoodiContext';
+import { TeamManagementSection } from './TeamManagementSection';
 import { FOODI_PLANS } from '../lib/seedData';
 import { formatFcfa, getTrialDaysLeft, OFFICIAL_FOODI_WHATSAPP } from '../lib/format';
 import type { BillingCycle } from '../types/foodi';
@@ -227,6 +228,9 @@ export const SettingsBillingView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* SECTION GESTION D'ÉQUIPE & RÔLES (RBAC SUPABASE) */}
+      <TeamManagementSection />
 
       {/* SECTION ABONNEMENT & ESSAI GRATUIT 14 JOURS */}
       <div className="foodi-card rounded-[24px] p-5 sm:p-6 space-y-5">

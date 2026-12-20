@@ -10,12 +10,19 @@ import {
 import { sanitizePhone, slugify } from '../lib/format';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
+  getKitchenSoundEnabled,
+  playKitchenOrderBell,
+  setKitchenSoundEnabled
+} from '../lib/kitchenSound';
+import {
   enqueueCloudOutbox,
   fetchCloudWorkspaceForCurrentSession,
   flushCloudOutbox,
   getCloudOutboxCount,
   isUuid,
+  joinRestaurantWithInviteCloud,
   newUuid,
+  redeemCustomerLoyaltyCloud,
   setCloudErrorHandler,
   signInCloud,
   signOutCloud,
@@ -24,9 +31,11 @@ import {
   syncCalendarEventDelete,
   syncCalendarEventInsert,
   syncCalendarEventToggle,
+  syncCashClosureInsert,
   syncCategoryDelete,
   syncCategoryInsert,
   syncCustomerDelete,
+  syncCustomerRelance,
   syncDeliveryRiderInsert,
   syncDeliveryRiderUpdate,
   syncDeliveryZoneInsert,
@@ -38,6 +47,9 @@ import {
   syncOrderInsert,
   syncOrderUpdate,
   syncPlanChange,
+  syncPromoCodeDelete,
+  syncPromoCodeInsert,
+  syncPromoCodeUpdate,
   syncRestaurantUpdate,
   type CloudWorkspaceBundle
 } from '../lib/supabaseSync';
@@ -45,6 +57,7 @@ import type {
   BillingCycle,
   CalendarEvent,
   CalendarEventType,
+  CashClosure,
   Category,
   Customer,
   DeliveryRider,
@@ -58,6 +71,9 @@ import type {
   OrderStatus,
   PaymentMethod,
   PlanId,
+  PromoCode,
+  PromoDiscountType,
+  PromoValidationResult,
   Restaurant,
   RiderStatus,
   RiderVehicle,
@@ -71,6 +87,28 @@ import type {
 const DB_STORAGE_KEY = 'foodi_saas_db_v1';
 const SESSION_STORAGE_KEY = 'foodi_saas_session_user_id_v1';
 
+export interface JoinInvitePayload {
+  inviteCode: string;
+  fullName: string;
+  email: string;
+  password: string;
+  hasExistingAccount?: boolean;
+}
+
+export interface CashClosureInput {
+  closureDate: string;
+  ordersCount: number;
+  cancelledCount: number;
+  grossRevenueFcfa: number;
+  waveTotalFcfa: number;
+  omTotalFcfa: number;
+  cashTotalFcfa: number;
+  unpaidTotalFcfa: number;
+  expectedCashFcfa: number;
+  countedCashFcfa: number;
+  notes?: string;
+}
+
 export interface RegisterPayload {
   fullName: string;
   email: string;
@@ -80,6 +118,16 @@ export interface RegisterPayload {
   country: string;
   whatsappPhone: string;
   template: StarterTemplate;
+}
+
+export interface PromoCodeInput {
+  code: string;
+  label: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minOrderFcfa?: number;
+  maxUses?: number | null;
+  expiresAt?: string | null;
 }
 
 export interface CreateOrderInput {
@@ -93,6 +141,7 @@ export interface CreateOrderInput {
   paymentMethod: PaymentMethod;
   markPaid?: boolean;
   notes?: string;
+  promoCode?: string;
   items: Array<{
     menuItemId: string;
     quantity: number;
@@ -155,6 +204,11 @@ interface FoodiContextValue {
   deliveryZones: DeliveryZone[];
   deliveryRiders: DeliveryRider[];
   calendarEvents: CalendarEvent[];
+  cashClosures: CashClosure[];
+  promoCodes: PromoCode[];
+  kitchenSoundEnabled: boolean;
+  toggleKitchenSound: () => void;
+  testKitchenSound: () => void;
   isOnline: boolean;
   simulatedOffline: boolean;
   pendingSyncCount: number;
@@ -166,6 +220,21 @@ interface FoodiContextValue {
   loginDemo: () => void;
   logout: () => void;
   registerRestaurant: (payload: RegisterPayload) => Promise<{ ok: boolean; error?: string }>;
+  joinWithInviteCode: (payload: JoinInvitePayload) => Promise<{ ok: boolean; error?: string }>;
+  addCashClosure: (input: CashClosureInput) => CashClosure | null;
+  addPromoCode: (input: PromoCodeInput) => { ok: boolean; promo?: PromoCode; error?: string };
+  togglePromoCode: (promoId: string) => void;
+  deletePromoCode: (promoId: string) => void;
+  validatePromoCodeLocal: (
+    restaurantId: string,
+    rawCode: string,
+    subtotalFcfa: number
+  ) => PromoValidationResult;
+  redeemCustomerLoyalty: (
+    customerId: string,
+    pointsCost?: number
+  ) => Promise<{ ok: boolean; error?: string }>;
+  markCustomerRelanced: (customerId: string) => void;
   addCategory: (input: CategoryInput) => { ok: boolean; category?: Category; error?: string };
   deleteCategory: (id: string) => { ok: boolean; error?: string };
   addMenuItem: (input: MenuItemInput) => MenuItem | null;
@@ -615,6 +684,102 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [db.calendarEvents, currentRestaurant]
   );
 
+  const cashClosures = useMemo(
+    () =>
+      currentRestaurant
+        ? (db.cashClosures ?? [])
+            .filter((c) => c.restaurantId === currentRestaurant.id)
+            .sort(
+              (a, b) =>
+                b.closureDate.localeCompare(a.closureDate) ||
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            )
+        : [],
+    [db.cashClosures, currentRestaurant]
+  );
+
+  const promoCodes = useMemo(
+    () =>
+      currentRestaurant
+        ? (db.promoCodes ?? [])
+            .filter((p) => p.restaurantId === currentRestaurant.id)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        : [],
+    [db.promoCodes, currentRestaurant]
+  );
+
+  const [kitchenSoundEnabled, setKitchenSoundState] = useState<boolean>(() =>
+    getKitchenSoundEnabled()
+  );
+  const seenPendingOrderIdsRef = useRef<Set<string> | null>(null);
+  const seenRestoIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!currentRestaurant) return;
+    setKitchenSoundState(getKitchenSoundEnabled(currentRestaurant.id));
+  }, [currentRestaurant?.id]);
+
+  // Alerte sonore automatique dès l'arrivée d'une nouvelle commande en attente (QR / WhatsApp / POS)
+  useEffect(() => {
+    if (!currentRestaurant) {
+      seenPendingOrderIdsRef.current = null;
+      seenRestoIdRef.current = null;
+      return;
+    }
+
+    const currentPendingIds = new Set(
+      orders.filter((o) => o.status === 'pending').map((o) => o.id)
+    );
+
+    // Premier chargement ou changement de restaurant : on mémorise sans sonner
+    if (seenRestoIdRef.current !== currentRestaurant.id || !seenPendingOrderIdsRef.current) {
+      seenRestoIdRef.current = currentRestaurant.id;
+      seenPendingOrderIdsRef.current = currentPendingIds;
+      return;
+    }
+
+    let hasNewPending = false;
+    let latestNewOrder: Order | null = null;
+    for (const ord of orders) {
+      if (ord.status === 'pending' && !seenPendingOrderIdsRef.current.has(ord.id)) {
+        hasNewPending = true;
+        if (!latestNewOrder) latestNewOrder = ord;
+      }
+    }
+
+    seenPendingOrderIdsRef.current = currentPendingIds;
+
+    if (hasNewPending && kitchenSoundEnabled) {
+      playKitchenOrderBell(latestNewOrder?.source !== 'counter');
+      if (latestNewOrder && latestNewOrder.source !== 'counter') {
+        showToast(
+          `🔔 Nouvelle commande ${latestNewOrder.orderNumber} (${latestNewOrder.tableOrZone}) !`
+        );
+      }
+    }
+  }, [orders, currentRestaurant?.id, kitchenSoundEnabled]);
+
+  const toggleKitchenSound = () => {
+    const next = !kitchenSoundEnabled;
+    setKitchenSoundState(next);
+    setKitchenSoundEnabled(next, currentRestaurant?.id);
+    if (next) {
+      playKitchenOrderBell(false);
+      showToast('🔊 Sonnette Cuisine KDS activée');
+    } else {
+      showToast('🔇 Sonnette Cuisine KDS en sourdine');
+    }
+  };
+
+  const testKitchenSound = () => {
+    const ok = playKitchenOrderBell(true);
+    showToast(
+      ok
+        ? '🔔 Sonnette Cuisine KDS testée avec succès !'
+        : '⚠️ Audio bloqué par le navigateur — vérifiez le volume.'
+    );
+  };
+
   const pendingSyncCount = useMemo(
     () => orders.filter((o) => !o.synced).length,
     [orders]
@@ -656,6 +821,14 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       calendarEvents: [
         ...(prev.calendarEvents ?? []).filter((e) => e.restaurantId !== rid),
         ...bundle.calendarEvents
+      ],
+      cashClosures: [
+        ...(prev.cashClosures ?? []).filter((c) => c.restaurantId !== rid),
+        ...bundle.cashClosures
+      ],
+      promoCodes: [
+        ...(prev.promoCodes ?? []).filter((p) => p.restaurantId !== rid),
+        ...bundle.promoCodes
       ]
     }));
   };
@@ -1091,6 +1264,29 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
     }
 
+    // Validation éventuelle d'un code promo sur le sous-total plats
+    let appliedPromo: PromoCode | null = null;
+    let discountFcfa = 0;
+    const rawPromo = (input.promoCode || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (rawPromo.length >= 3) {
+      const foundPromo = (db.promoCodes ?? []).find(
+        (p) => p.restaurantId === resto.id && p.code === rawPromo && p.isActive
+      );
+      if (
+        foundPromo &&
+        (!foundPromo.expiresAt || new Date(foundPromo.expiresAt) >= new Date()) &&
+        (foundPromo.maxUses == null || foundPromo.usesCount < foundPromo.maxUses) &&
+        totalFcfa >= foundPromo.minOrderFcfa
+      ) {
+        appliedPromo = foundPromo;
+        discountFcfa =
+          foundPromo.discountType === 'percent'
+            ? Math.min(totalFcfa, Math.round((totalFcfa * Math.min(90, foundPromo.discountValue)) / 100))
+            : Math.min(totalFcfa, foundPromo.discountValue);
+        totalFcfa = Math.max(0, totalFcfa - discountFcfa);
+      }
+    }
+
     // Routage intelligent par localité : même zone = livreur de la localité + plat chaud rapide
     let matchedZone: DeliveryZone | undefined;
     let matchedRider: DeliveryRider | undefined;
@@ -1153,6 +1349,8 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       paymentStatus: input.markPaid ? 'paid' : 'pending',
       status: 'pending',
       totalFcfa,
+      promoCode: appliedPromo?.code,
+      discountFcfa: discountFcfa > 0 ? discountFcfa : undefined,
       notes: input.notes?.trim() || '',
       items: resolvedItems,
       synced: isOnline,
@@ -1162,6 +1360,7 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     let syncedCustomer: Customer | null = null;
     if (order.customerPhone) {
+      const earnedPoints = Math.max(1, Math.floor(order.totalFcfa / 500));
       const existing = db.customers.find(
         (c) => c.restaurantId === resto.id && c.phone === order.customerPhone
       );
@@ -1173,6 +1372,9 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ordersCount: existing.ordersCount + 1,
             totalSpentFcfa: existing.totalSpentFcfa + order.totalFcfa,
             preferredPayment: order.paymentMethod,
+            loyaltyPoints:
+              (existing.loyaltyPoints ?? Math.floor(existing.totalSpentFcfa / 500)) + earnedPoints,
+            loyaltyRewardsClaimed: existing.loyaltyRewardsClaimed ?? 0,
             lastOrderAt: nowIso
           }
         : {
@@ -1184,6 +1386,8 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ordersCount: 1,
             totalSpentFcfa: order.totalFcfa,
             preferredPayment: order.paymentMethod,
+            loyaltyPoints: earnedPoints,
+            loyaltyRewardsClaimed: 0,
             lastOrderAt: nowIso
           };
     }
@@ -1199,6 +1403,12 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         else nextCustomers.unshift(syncedCustomer);
       }
 
+      const nextPromos = appliedPromo
+        ? (prev.promoCodes ?? []).map((p) =>
+            p.id === appliedPromo!.id ? { ...p, usesCount: p.usesCount + 1 } : p
+          )
+        : prev.promoCodes ?? [];
+
       return {
         ...prev,
         orderSeq: Math.max(prev.orderSeq, nextTicketNum),
@@ -1206,13 +1416,19 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           r.id === resto.id ? { ...r, nextTicketNumber: nextTicketAfter } : r
         ),
         orders: [order, ...prev.orders],
-        customers: nextCustomers
+        customers: nextCustomers,
+        promoCodes: nextPromos
       };
     });
 
     if (isOnline) {
       syncOrderInsert(order, syncedCustomer);
       syncRestaurantUpdate(resto.id, { nextTicketNumber: nextTicketAfter });
+      if (appliedPromo) {
+        syncPromoCodeUpdate(resto.id, appliedPromo.id, {
+          usesCount: appliedPromo.usesCount + 1
+        });
+      }
     } else if (isUuid(order.restaurantId)) {
       enqueueCloudOutbox('order_insert', { order, customer: syncedCustomer });
     }
@@ -1786,6 +2002,241 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   };
 
+  const joinWithInviteCode = async (
+    payload: JoinInvitePayload
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!isSupabaseConfigured) {
+      return {
+        ok: false,
+        error: "Les invitations d'équipe nécessitent la connexion Cloud Supabase."
+      };
+    }
+    const res = await joinRestaurantWithInviteCloud(payload);
+    if (!res.ok || !res.bundle) {
+      return { ok: false, error: res.error ?? "Impossible de rejoindre l'équipe." };
+    }
+    mergeCloudBundle(res.bundle);
+    persistSession(res.bundle.user.id);
+    showToast(`✓ Bienvenue dans l'équipe de ${res.bundle.restaurant.name} !`);
+    return { ok: true };
+  };
+
+  const addCashClosure = (input: CashClosureInput): CashClosure | null => {
+    if (!currentRestaurant || !currentUser) return null;
+    const expectedCash = Math.max(0, Math.round(input.expectedCashFcfa));
+    const countedCash = Math.max(0, Math.round(input.countedCashFcfa));
+    const closure: CashClosure = {
+      id: newUuid(),
+      restaurantId: currentRestaurant.id,
+      closureDate: input.closureDate,
+      closedByName: currentUser.fullName || 'Gérant',
+      ordersCount: Math.max(0, Math.round(input.ordersCount)),
+      cancelledCount: Math.max(0, Math.round(input.cancelledCount)),
+      grossRevenueFcfa: Math.max(0, Math.round(input.grossRevenueFcfa)),
+      waveTotalFcfa: Math.max(0, Math.round(input.waveTotalFcfa)),
+      omTotalFcfa: Math.max(0, Math.round(input.omTotalFcfa)),
+      cashTotalFcfa: Math.max(0, Math.round(input.cashTotalFcfa)),
+      unpaidTotalFcfa: Math.max(0, Math.round(input.unpaidTotalFcfa)),
+      expectedCashFcfa: expectedCash,
+      countedCashFcfa: countedCash,
+      cashDifferenceFcfa: countedCash - expectedCash,
+      notes: (input.notes || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+
+    setDb((prev) => ({
+      ...prev,
+      cashClosures: [closure, ...(prev.cashClosures ?? [])]
+    }));
+
+    syncCashClosureInsert(closure);
+    showToast(`✓ Clôture de caisse (Rapport Z) du ${closure.closureDate} enregistrée !`);
+    return closure;
+  };
+
+  const validatePromoCodeLocal = (
+    restaurantId: string,
+    rawCode: string,
+    subtotalFcfa: number
+  ): PromoValidationResult => {
+    const clean = rawCode.trim().toUpperCase().replace(/\s+/g, '');
+    if (clean.length < 3) {
+      return { valid: false, error: 'Code promo trop court (3 caractères min.).' };
+    }
+    const promo = (db.promoCodes ?? []).find(
+      (p) => p.restaurantId === restaurantId && p.code === clean
+    );
+    if (!promo || !promo.isActive) {
+      return { valid: false, error: 'Code promo introuvable ou inactif.' };
+    }
+    if (promo.expiresAt && new Date(promo.expiresAt) < new Date()) {
+      return { valid: false, error: 'Ce code promo a expiré.' };
+    }
+    if (promo.maxUses != null && promo.usesCount >= promo.maxUses) {
+      return { valid: false, error: "Ce code promo a atteint sa limite d'utilisations." };
+    }
+    if (subtotalFcfa < promo.minOrderFcfa) {
+      return {
+        valid: false,
+        error: `Commande minimum de ${promo.minOrderFcfa.toLocaleString('fr-FR')} FCFA requise.`
+      };
+    }
+    const discountFcfa =
+      promo.discountType === 'percent'
+        ? Math.min(subtotalFcfa, Math.round((subtotalFcfa * Math.min(90, promo.discountValue)) / 100))
+        : Math.min(subtotalFcfa, promo.discountValue);
+
+    return {
+      valid: true,
+      code: promo.code,
+      label: promo.label,
+      discountType: promo.discountType,
+      discountValue: promo.discountValue,
+      discountFcfa
+    };
+  };
+
+  const addPromoCode = (
+    input: PromoCodeInput
+  ): { ok: boolean; promo?: PromoCode; error?: string } => {
+    if (!currentRestaurant) return { ok: false, error: 'Aucun restaurant actif.' };
+    const cleanCode = input.code
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 24);
+    if (cleanCode.length < 3) {
+      return { ok: false, error: 'Le code doit contenir au moins 3 caractères (lettres/chiffres).' };
+    }
+    const duplicate = promoCodes.some((p) => p.code === cleanCode);
+    if (duplicate) {
+      return { ok: false, error: `Le code « ${cleanCode} » existe déjà.` };
+    }
+    const rawVal = Math.max(1, Math.round(input.discountValue));
+    const discountValue =
+      input.discountType === 'percent' ? Math.min(90, rawVal) : Math.min(200000, rawVal);
+
+    const promo: PromoCode = {
+      id: newUuid(),
+      restaurantId: currentRestaurant.id,
+      code: cleanCode,
+      label: input.label.trim() || `Offre ${cleanCode}`,
+      discountType: input.discountType,
+      discountValue,
+      minOrderFcfa: Math.max(0, Math.round(input.minOrderFcfa ?? 0)),
+      maxUses: input.maxUses && input.maxUses > 0 ? Math.round(input.maxUses) : null,
+      usesCount: 0,
+      isActive: true,
+      expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T23:59:59`).toISOString() : null,
+      createdAt: new Date().toISOString()
+    };
+
+    setDb((prev) => ({
+      ...prev,
+      promoCodes: [promo, ...(prev.promoCodes ?? [])]
+    }));
+    syncPromoCodeInsert(promo);
+    showToast(`🎟️ Code promo « ${promo.code} » créé !`);
+    return { ok: true, promo };
+  };
+
+  const togglePromoCode = (promoId: string) => {
+    if (!currentRestaurant) return;
+    const target = promoCodes.find((p) => p.id === promoId);
+    if (!target) return;
+    const nextActive = !target.isActive;
+    setDb((prev) => ({
+      ...prev,
+      promoCodes: (prev.promoCodes ?? []).map((p) =>
+        p.id === promoId && p.restaurantId === currentRestaurant.id
+          ? { ...p, isActive: nextActive }
+          : p
+      )
+    }));
+    syncPromoCodeUpdate(currentRestaurant.id, promoId, { isActive: nextActive });
+    showToast(nextActive ? `✓ Code ${target.code} réactivé` : `⏸️ Code ${target.code} mis en pause`);
+  };
+
+  const deletePromoCode = (promoId: string) => {
+    if (!currentRestaurant) return;
+    const target = promoCodes.find((p) => p.id === promoId);
+    setDb((prev) => ({
+      ...prev,
+      promoCodes: (prev.promoCodes ?? []).filter(
+        (p) => !(p.id === promoId && p.restaurantId === currentRestaurant.id)
+      )
+    }));
+    syncPromoCodeDelete(currentRestaurant.id, promoId);
+    if (target) showToast(`Code promo « ${target.code} » supprimé`);
+  };
+
+  const redeemCustomerLoyalty = async (
+    customerId: string,
+    pointsCost = 50
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentRestaurant) return { ok: false, error: 'Aucun restaurant actif.' };
+    const cust = customers.find((c) => c.id === customerId);
+    if (!cust) return { ok: false, error: 'Client introuvable.' };
+    const currentPoints = cust.loyaltyPoints ?? Math.floor(cust.totalSpentFcfa / 500);
+    if (currentPoints < pointsCost) {
+      return {
+        ok: false,
+        error: `Points insuffisants (${currentPoints}/${pointsCost} pts).`
+      };
+    }
+
+    if (isCloudSession && isUuid(currentRestaurant.id) && isUuid(customerId)) {
+      const res = await redeemCustomerLoyaltyCloud(currentRestaurant.id, customerId, pointsCost);
+      if (!res.ok) {
+        showToast(`⚠️ ${res.error ?? 'Impossible de valider la récompense'}`);
+        return { ok: false, error: res.error };
+      }
+      setDb((prev) => ({
+        ...prev,
+        customers: prev.customers.map((c) =>
+          c.id === customerId
+            ? {
+                ...c,
+                loyaltyPoints: res.loyaltyPoints ?? currentPoints - pointsCost,
+                loyaltyRewardsClaimed:
+                  res.loyaltyRewardsClaimed ?? (c.loyaltyRewardsClaimed ?? 0) + 1
+              }
+            : c
+        )
+      }));
+    } else {
+      setDb((prev) => ({
+        ...prev,
+        customers: prev.customers.map((c) =>
+          c.id === customerId
+            ? {
+                ...c,
+                loyaltyPoints: currentPoints - pointsCost,
+                loyaltyRewardsClaimed: (c.loyaltyRewardsClaimed ?? 0) + 1
+              }
+            : c
+        )
+      }));
+    }
+
+    showToast(`🎁 Récompense fidélité validée pour ${cust.name} (-${pointsCost} pts) !`);
+    return { ok: true };
+  };
+
+  const markCustomerRelanced = (customerId: string) => {
+    if (!currentRestaurant) return;
+    const nowIso = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === customerId && c.restaurantId === currentRestaurant.id
+          ? { ...c, lastRelanceAt: nowIso }
+          : c
+      )
+    }));
+    syncCustomerRelance(currentRestaurant.id, customerId, nowIso);
+  };
+
   const getOrderByTrackingToken = (token: string) => {
     const order = db.orders.find((o) => o.trackingToken === token) ?? null;
     const restaurant = order
@@ -1808,6 +2259,11 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deliveryZones,
         deliveryRiders,
         calendarEvents,
+        cashClosures,
+        promoCodes,
+        kitchenSoundEnabled,
+        toggleKitchenSound,
+        testKitchenSound,
         isOnline,
         simulatedOffline,
         pendingSyncCount,
@@ -1819,6 +2275,14 @@ export const FoodiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         loginDemo,
         logout,
         registerRestaurant,
+        joinWithInviteCode,
+        addCashClosure,
+        addPromoCode,
+        togglePromoCode,
+        deletePromoCode,
+        validatePromoCodeLocal,
+        redeemCustomerLoyalty,
+        markCustomerRelanced,
         addCategory,
         deleteCategory,
         addMenuItem,

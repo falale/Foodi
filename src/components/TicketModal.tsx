@@ -105,6 +105,13 @@ export const TicketModal: React.FC<TicketModalProps> = ({
             </div>
           )}
 
+          {order.discountFcfa !== undefined && order.discountFcfa > 0 && (
+            <div className="flex items-center justify-between text-xs font-bold text-emerald-700 mb-1">
+              <span>🎟️ Remise {order.promoCode ? `(${order.promoCode})` : ''}</span>
+              <span className="tabular-nums">-{formatFcfa(order.discountFcfa)}</span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between text-sm font-extrabold mb-1">
             <span>TOTAL NET (0% comm.)</span>
             <span className="tabular-nums">{formatFcfa(order.totalFcfa)}</span>

@@ -31,10 +31,20 @@ import { HelpFaqView } from './components/HelpFaqView';
 import { SettingsBillingView } from './components/SettingsBillingView';
 import { TicketModal } from './components/TicketModal';
 import { PublicClientMenu, PublicOrderTracking } from './components/PublicClientMenu';
-import { getStatusMeta, getTrialDaysLeft } from './lib/format';
-import type { Order } from './types/foodi';
+import { getStaffRoleMeta, getStatusMeta, getTrialDaysLeft } from './lib/format';
+import type { Order, StaffRole } from './types/foodi';
 
 type AppTab = 'dashboard' | 'kds' | 'livraisons' | 'menu' | 'caisse' | 'calendrier' | 'clients' | 'aide' | 'settings';
+
+function getAllowedTabsForRole(role: StaffRole): AppTab[] {
+  if (role === 'kitchen') {
+    return ['kds', 'menu', 'livraisons', 'calendrier', 'aide'];
+  }
+  if (role === 'cashier') {
+    return ['dashboard', 'kds', 'livraisons', 'menu', 'caisse', 'calendrier', 'clients', 'aide'];
+  }
+  return ['dashboard', 'kds', 'livraisons', 'menu', 'caisse', 'calendrier', 'clients', 'aide', 'settings'];
+}
 
 interface RouteState {
   kind: 'app' | 'public_menu' | 'public_track' | 'public_rider';
@@ -116,6 +126,15 @@ const FoodiRouterApp: React.FC = () => {
     ? orders.find((o) => o.id === activeTicketId) ?? null
     : null;
 
+  const allowedTabs = currentUser ? getAllowedTabsForRole(currentUser.role) : (['dashboard'] as AppTab[]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    if (!allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0]);
+    }
+  }, [currentUser?.id, currentUser?.role, activeTab]);
+
   // Routes publiques accessibles SANS connexion (Menu Client QR & Suivi Ticket)
   if (route.kind === 'public_menu' && route.slug) {
     return (
@@ -187,8 +206,9 @@ const FoodiRouterApp: React.FC = () => {
     month: 'short'
   });
   const trialDaysLeft = getTrialDaysLeft(currentSubscription);
+  const roleMeta = getStaffRoleMeta(currentUser.role);
 
-  const navItems: Array<{ id: AppTab; label: string; icon: React.ReactNode; badge?: number }> = [
+  const allNavItems: Array<{ id: AppTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'dashboard', label: 'Tableau de bord', icon: <LayoutDashboard className="w-4 h-4" /> },
     {
       id: 'kds',
@@ -214,6 +234,7 @@ const FoodiRouterApp: React.FC = () => {
     { id: 'aide', label: 'Aide & FAQ', icon: <HelpCircle className="w-4 h-4" /> },
     { id: 'settings', label: 'Paramètres', icon: <Settings className="w-4 h-4" /> }
   ];
+  const navItems = allNavItems.filter((item) => allowedTabs.includes(item.id));
 
   const openPublicMenu = (table?: string) => {
     const q = table ? `?table=${encodeURIComponent(table)}` : '';
@@ -531,7 +552,7 @@ const FoodiRouterApp: React.FC = () => {
                 </span>
               </button>
 
-              {/* Profil Gérant (initiales réelles du compte connecté) */}
+              {/* Profil Gérant / Collaborateur avec badge de rôle */}
               <div className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full foodi-card">
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-extrabold shrink-0"
@@ -548,7 +569,9 @@ const FoodiRouterApp: React.FC = () => {
                 </div>
                 <div className="leading-tight">
                   <div className="text-xs font-extrabold">{currentUser.fullName}</div>
-                  <div className="text-[10px] text-[var(--text-muted)]">{currentRestaurant.city}</div>
+                  <div className="text-[10px] text-[var(--text-muted)]">
+                    {roleMeta.emoji} {roleMeta.label} • {currentRestaurant.city}
+                  </div>
                 </div>
               </div>
             </div>
@@ -609,35 +632,37 @@ const FoodiRouterApp: React.FC = () => {
         </main>
       </div>
 
-      {/* BARRE DE NAVIGATION BASSE MOBILE (SPÉCIAL SMARTPHONE ANDROID RESTOS DE RUE) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[var(--app-border)] px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-[0_-6px_24px_-8px_rgba(24,24,27,0.12)]">
+      {/* BARRE DE NAVIGATION BASSE MOBILE (FILTRÉE PAR RÔLE RBAC) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[var(--app-border)] px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-1 shadow-[0_-6px_24px_-8px_rgba(24,24,27,0.12)]">
         {[
           { id: 'dashboard', label: 'Caisse', icon: <LayoutDashboard className="w-4 h-4" /> },
           { id: 'kds', label: 'Cuisine', icon: <Flame className="w-4 h-4" />, badge: activeKitchenCount },
           { id: 'livraisons', label: 'Livreurs', icon: <Bike className="w-4 h-4" />, badge: activeDeliveryCount },
           { id: 'menu', label: 'Menu QR', icon: <QrCode className="w-4 h-4" /> },
           { id: 'caisse', label: 'Journal', icon: <BarChart3 className="w-4 h-4" /> }
-        ].map((item) => {
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id as AppTab)}
-              className={`relative min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold transition active:scale-95 ${
-                isActive ? 'text-[var(--brand-primary)] bg-[var(--brand-primary-soft)]' : 'text-[var(--text-muted)]'
-              }`}
-            >
-              {item.icon}
-              <span className="mt-0.5 leading-none">{item.label}</span>
-              {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#CC5833] text-white text-[9px] font-extrabold flex items-center justify-center">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        ]
+          .filter((item) => allowedTabs.includes(item.id as AppTab))
+          .map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id as AppTab)}
+                className={`relative flex-1 min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold transition active:scale-95 ${
+                  isActive ? 'text-[var(--brand-primary)] bg-[var(--brand-primary-soft)]' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {item.icon}
+                <span className="mt-0.5 leading-none">{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#CC5833] text-white text-[9px] font-extrabold flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
       </nav>
 
       {/* MODALE TICKET CUISINE & CLIENT IMPRIMABLE */}

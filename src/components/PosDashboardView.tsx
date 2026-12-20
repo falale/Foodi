@@ -7,6 +7,7 @@ import {
   QrCode,
   ShoppingBag,
   Sparkles,
+  Tag,
   X
 } from 'lucide-react';
 import { useFoodi } from '../context/FoodiContext';
@@ -19,7 +20,13 @@ import {
   getStatusMeta,
   getTrialDaysLeft
 } from '../lib/format';
-import type { MenuItem, Order, PaymentMethod, ServiceMode } from '../types/foodi';
+import type {
+  MenuItem,
+  Order,
+  PaymentMethod,
+  PromoValidationResult,
+  ServiceMode
+} from '../types/foodi';
 
 interface CartEntry {
   menuItemId: string;
@@ -56,6 +63,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
     deliveryZones,
     addCategory,
     createOrder,
+    validatePromoCodeLocal,
     showToast
   } = useFoodi();
 
@@ -77,6 +85,9 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('wave');
   const [markPaid, setMarkPaid] = useState<boolean>(true);
   const [notes, setNotes] = useState<string>('');
+  const [promoDraft, setPromoDraft] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoErr, setPromoErr] = useState<string | null>(null);
 
   const updateCart = (next: CartEntry[]) => {
     setCart(next);
@@ -205,6 +216,31 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
 
   const trialDaysLeft = getTrialDaysLeft(currentSubscription);
 
+  const activeDiscountFcfa = useMemo(() => {
+    if (!appliedPromo?.valid || !appliedPromo.code || !currentRestaurant) return 0;
+    const recheck = validatePromoCodeLocal(
+      currentRestaurant.id,
+      appliedPromo.code,
+      cartResolved.total
+    );
+    return recheck.valid ? recheck.discountFcfa ?? 0 : 0;
+  }, [appliedPromo, cartResolved.total, currentRestaurant?.id]);
+
+  const netCheckoutTotal = Math.max(0, cartResolved.total - activeDiscountFcfa);
+
+  const handleApplyPosPromo = () => {
+    if (!currentRestaurant) return;
+    setPromoErr(null);
+    const res = validatePromoCodeLocal(currentRestaurant.id, promoDraft, cartResolved.total);
+    if (!res.valid) {
+      setAppliedPromo(null);
+      setPromoErr(res.error ?? 'Code promo invalide.');
+      return;
+    }
+    setAppliedPromo(res);
+    showToast(`🎟️ Code ${res.code} appliqué (-${formatShortFcfa(res.discountFcfa ?? 0)})`);
+  };
+
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentRestaurant || cart.length === 0) return;
@@ -219,6 +255,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
       paymentMethod,
       markPaid,
       notes,
+      promoCode: appliedPromo?.valid ? appliedPromo.code : undefined,
       items: cart
     });
 
@@ -231,6 +268,9 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
     setCustomerName('');
     setCustomerPhone('');
     setNotes('');
+    setPromoDraft('');
+    setAppliedPromo(null);
+    setPromoErr(null);
     setCartOpen(false);
     if (res.order) onOpenTicket(res.order);
   };
@@ -975,6 +1015,53 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
                 </div>
               </div>
 
+              {/* Code promo optionnel en Caisse POS */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex-1 flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--app-border-strong)] bg-white">
+                    <Tag className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
+                    <input
+                      value={promoDraft}
+                      onChange={(e) => {
+                        setPromoDraft(e.target.value.toUpperCase());
+                        setPromoErr(null);
+                      }}
+                      placeholder="Code promo (optionnel)"
+                      className="w-full bg-transparent text-xs font-mono font-bold uppercase outline-none"
+                    />
+                  </div>
+                  {appliedPromo?.valid ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null);
+                        setPromoDraft('');
+                        setPromoErr(null);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-red-50 text-red-600 text-[11px] font-extrabold shrink-0"
+                    >
+                      Retirer
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!promoDraft.trim() || cartResolved.rows.length === 0}
+                      onClick={handleApplyPosPromo}
+                      className="px-3 py-2 rounded-xl btn-brand disabled:opacity-40 text-[11px] font-extrabold shrink-0"
+                    >
+                      Appliquer
+                    </button>
+                  )}
+                </div>
+                {promoErr && <div className="text-[11px] font-bold text-red-600">{promoErr}</div>}
+                {appliedPromo?.valid && activeDiscountFcfa > 0 && (
+                  <div className="flex items-center justify-between text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
+                    <span>🎟️ Remise {appliedPromo.code}</span>
+                    <span className="tabular-nums">-{formatFcfa(activeDiscountFcfa)}</span>
+                  </div>
+                )}
+              </div>
+
               <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
                 <input
                   type="checkbox"
@@ -988,7 +1075,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = ({
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs font-bold text-[var(--text-secondary)]">Total Net</span>
                 <span className="text-xl font-extrabold tabular-nums">
-                  {formatFcfa(cartResolved.total)}
+                  {formatFcfa(netCheckoutTotal)}
                 </span>
               </div>
 
